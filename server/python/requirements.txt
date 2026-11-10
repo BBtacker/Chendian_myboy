@@ -1,0 +1,17 @@
+# BCDD MoECLIP 推理服务依赖
+# 运行环境：Python 3.9+（本机使用全局 Python39，非 server/python/venv 下的 Linux 虚环境）
+# 说明：server/python/venv 是从 Linux 复制过来的虚环境，在 Windows 上不可用，
+#       请使用系统安装的 Python（已安装 torch 2.8.0 / torchvision 0.23.0 / numpy / scipy / Pillow / Flask）。
+# 安装缺失依赖： python -m pip install -r requirements.txt
+
+flask>=3.0
+flask-cors>=5.0
+torch>=2.0
+torchvision>=0.15
+Pillow>=10.0
+numpy>=1.24
+scipy>=1.10
+regex>=2023.0
+ftfy>=6.0
+open_clip_torch>=2.24
+huggingface_hub>=0.23
