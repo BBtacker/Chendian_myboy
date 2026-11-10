@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BCDD 刀片涂层缺陷检测系统 · 全链路学习手册</title>
+<style>
+/* ============ 设计系统（深色科技风） ============ */
+:root{
+  --bg:#060b14; --bg2:#0a1220; --card:#0d1526; --card2:#111c33;
+  --line:#1c2b47; --line2:#24375c;
+  --txt:#e8edf5; --sub:#94a3b8; --dim:#64748b;
+  --blue:#3b82f6; --cyan:#22d3ee; --green:#10b981; --amber:#f59e0b; --red:#ef4444; --violet:#8b5cf6; --pink:#ec4899;
+  --radius:14px; --shadow:0 8px 30px rgba(0,0,0,.35);
+  --mono:'Cascadia Code','JetBrains Mono',Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI','Microsoft YaHei',system-ui,sans-serif;line-height:1.7;overflow-x:hidden}
+::selection{background:rgba(59,130,246,.35)}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* 背景光晕 */
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(600px 400px at 15% -5%,rgba(59,130,246,.13),transparent 60%),
+    radial-gradient(700px 500px at 90% 10%,rgba(139,92,246,.10),transparent 60%),
+    radial-gradient(800px 600px at 50% 110%,rgba(34,211,238,.07),transparent 60%);}
+
+/* ============ 布局 ============ */
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+section{padding:72px 0;position:relative}
+.section-head{margin-bottom:40px}
+.section-head .tag{display:inline-block;font-size:12px;letter-spacing:2px;color:var(--cyan);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25);padding:4px 14px;border-radius:999px;margin-bottom:14px;font-weight:600}
+.section-head h2{font-size:30px;font-weight:800;letter-spacing:.5px;margin-bottom:10px}
+.section-head p{color:var(--sub);max-width:760px}
+
+/* ============ Hero ============ */
+.hero{min-height:88vh;display:flex;align-items:center;position:relative;padding:80px 0}
+.hero .badges{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+.hero .badge{font-size:12px;padding:5px 13px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);background:rgba(13,21,38,.6)}
+.hero .badge b{color:var(--txt);font-weight:600}
+.hero h1{font-size:clamp(34px,5.4vw,58px);font-weight:900;letter-spacing:1px;line-height:1.15;margin-bottom:18px;
+  background:linear-gradient(120deg,#e8edf5 30%,#3b82f6 60%,#22d3ee);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero .sub{font-size:17px;color:var(--sub);max-width:720px;margin-bottom:26px}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 24px;border-radius:12px;font-weight:600;font-size:14px;cursor:pointer;transition:.2s;border:1px solid var(--line2);background:var(--card2);color:var(--txt)}
+.btn:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.btn.primary{background:linear-gradient(135deg,#3b82f6,#2563eb);border-color:transparent}
+.btn.ghost{background:transparent}
+.scroll-hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);color:var(--dim);font-size:12px;letter-spacing:3px;animation:bob 2s infinite}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,10px)}}
+
+/* ============ 导航 ============ */
+nav{position:sticky;top:0;z-index:100;background:rgba(6,11,20,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:26px;height:58px}
+nav .logo{font-weight:800;letter-spacing:1px;font-size:15px}
+nav .logo span{color:var(--cyan)}
+nav .links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav .links a{color:var(--sub);font-size:13.5px;padding:7px 12px;border-radius:8px;transition:.2s}
+nav .links a:hover{color:var(--txt);background:rgba(59,130,246,.12);text-decoration:none}
+nav .links a.active{color:var(--cyan);background:rgba(59,130,246,.14)}
+@media(max-width:900px){nav .links{display:none}}
+
+/* ============ 通用卡片 ============ */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px;position:relative}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* ============ 架构分层图 ============ */
+.stack{display:flex;flex-direction:column;gap:14px}
+.layer{display:flex;align-items:stretch;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--card2);transition:.25s}
+.layer:hover{transform:translateX(6px);border-color:var(--blue)}
+.layer .l-tag{min-width:120px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;letter-spacing:1px;writing-mode:horizontal-tb;padding:10px;color:#fff}
+.layer .l-body{flex:1;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.layer .l-desc{color:var(--sub);font-size:13px}
+.chip{font-size:12.5px;padding:6px 13px;border-radius:8px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);color:var(--cyan);font-family:var(--mono)}
+.chip.g{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.3);color:#34d399}
+.chip.a{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:#fbbf24}
+.chip.r{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:#f87171}
+.chip.v{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.3);color:#a78bfa}
+.tag-black{background:#1f2937;color:#e5e7eb}
+.tag-yellow{background:#78350f;color:#fde68a}
+
+/* ============ 全链路步骤 ============ */
+.flow{position:relative;padding-left:8px}
+.step{display:flex;gap:20px;position:relative;padding-bottom:8px}
+.step:not(:last-child)::before{content:'';position:absolute;left:22px;top:52px;bottom:-14px;width:2px;background:linear-gradient(var(--line2),transparent)}
+.step .num{flex:0 0 44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;background:var(--card2);border:1px solid var(--line2);color:var(--cyan);z-index:1}
+.step .body{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:18px;transition:.25s}
+.step .body:hover{border-color:var(--blue);transform:translateX(4px)}
+.step .body h4{font-size:15.5px;margin-bottom:4px}
+.step .body h4 small{color:var(--dim);font-weight:400;font-family:var(--mono);font-size:12px;margin-left:8px}
+.step .body p{color:var(--sub);font-size:13.5px}
+.step .body .kw{color:var(--cyan);font-family:var(--mono);font-size:12.5px;background:rgba(59,130,246,.08);padding:1px 7px;border-radius:6px}
+.step .body .tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:6px;margin:6px 6px 0 0;background:var(--card2);border:1px solid var(--line2);color:var(--sub)}
+
+/* 子流程（MoECLIP 内部） */
+.subflow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+@media(max-width:900px){.subflow{grid-template-columns:1fr}}
+.subflow .sf{background:var(--bg2);border:1px dashed var(--line2);border-radius:10px;padding:12px 14px}
+.subflow .sf h5{font-size:13px;color:var(--cyan);margin-bottom:6px}
+.subflow .sf p{font-size:12.5px;color:var(--sub)}
+.subflow .sf .f{font-family:var(--mono);color:var(--green);font-size:11.5px;display:block;margin-top:5px}
+
+/* ============ 公式块 ============ */
+.formula{font-family:var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px 18px;overflow-x:auto;color:#c9d6ef;font-size:13.5px;margin:12px 0}
+.formula .hl{color:var(--cyan);font-weight:600}
+.note{background:rgba(245,158,11,.07);border-left:3px solid var(--amber);padding:10px 16px;border-radius:0 10px 10px 0;font-size:13px;color:#d6b98a;margin:12px 0}
+
+/* ============ Tab（模型科普） ============ */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.tab-btn{padding:10px 22px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--sub);font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.tab-btn:hover{color:var(--txt)}
+.tab-btn.on{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;border-color:transparent}
+.tab-panel{display:none}
+.tab-panel.on{display:block;animation:fade .35s}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.model-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+.model-card h3{font-size:22px;margin-bottom:6px}
+.model-card .meta{color:var(--dim);font-size:13px;margin-bottom:16px;font-family:var(--mono)}
+.model-card h4{font-size:15px;color:var(--cyan);margin:20px 0 8px;padding-left:10px;border-left:3px solid var(--cyan)}
+.model-card p,.model-card li{color:var(--sub);font-size:14px}
+.model-card ul{padding-left:20px;margin:8px 0}
+.model-card li{margin:4px 0}
+.arch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;padding:14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;font-size:13px;margin:14px 0}
+.arch .box{padding:8px 14px;border-radius:8px;background:var(--card2);border:1px solid var(--line2);font-family:var(--mono);color:#c9d6ef}
+.arch .arr{color:var(--cyan);font-weight:700}
+
+/* ============ 问答折叠 ============ */
+details.qa{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;transition:.2s}
+details.qa:hover{border-color:var(--line2)}
+details.qa summary{cursor:pointer;padding:15px 20px;font-size:14.5px;font-weight:600;list-style:none;display:flex;align-items:center;gap:12px}
+details.qa summary::before{content:'Q';flex:0 0 28px;height:28px;border-radius:8px;background:rgba(59,130,246,.15);color:var(--cyan);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+details.qa summary::after{content:'▾';margin-left:auto;color:var(--dim);transition:.2s}
+details.qa[open] summary::after{transform:rotate(180deg)}
+details.qa .ans{padding:4px 20px 18px 60px;color:var(--sub);font-size:13.8px;border-top:1px dashed var(--line);padding-top:14px}
+details.qa .ans b{color:var(--cyan)}
+details.qa .ans .code{font-family:var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:12.5px;color:#c9d6ef;margin-top:8px;overflow-x:auto;display:block}
+.qtype{font-size:11px;padding:3px 10px;border-radius:6px;margin-left:auto;font-weight:500}
+.qtype.project{background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.3)}
+.qtype.model{background:rgba(139,92,246,.12);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
+.qtype.practice{background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+
+/* 练习分组 */
+.pg{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px;margin-bottom:28px}
+.pg .pg-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.pg .pg-num{font-size:13px;font-weight:800;padding:5px 13px;border-radius:8px}
+.pg h3{font-size:18px}
+.pg .pg-desc{color:var(--dim);font-size:13px;margin-bottom:18px}
+.pg-a{background:rgba(16,185,129,.1);color:#34d399;border:1px solid rgba(16,185,129,.3)}
+.pg-b{background:rgba(59,130,246,.1);color:#60a5fa;border:1px solid rgba(59,130,246,.3)}
+.pg-c{background:rgba(139,92,246,.1);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
+
+/* 知识点卡片 */
+.kp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:16px}
+.kp{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:18px}
+.kp .kp-icon{font-size:22px;margin-bottom:8px}
+.kp h4{font-size:14.5px;margin-bottom:6px;color:var(--txt)}
+.kp p{font-size:12.8px;color:var(--sub)}
+
+/* 页脚 */
+footer{border-top:1px solid var(--line);padding:40px 0;color:var(--dim);font-size:13px;text-align:center}
+
+/* 滚动显现 */
+.reveal{opacity:0;transform:translateY(24px);transition:.6s}
+.reveal.in{opacity:1;transform:none}
+
+/* 返回顶部 */
+#toTop{position:fixed;right:26px;bottom:26px;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#2563eb);border:none;color:#fff;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;transition:.3s;z-index:99;box-shadow:var(--shadow)}
+#toTop.show{opacity:1;pointer-events:auto}
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <div class="logo">BCDD<span>·</span>学习手册</div>
+    <div class="links">
+      <a href="#arch">架构总览</a>
+      <a href="#flow">功能全链路</a>
+      <a href="#moe-inner">MoECLIP 内部</a>
+      <a href="#models">模型科普</a>
+      <a href="#interview">面试题</a>
+      <a href="#practice">课后练习</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<header class="hero">
+  <div class="wrap">
+    <div class="badges">
+      <span class="badge">Go + Gin 后端 <b>:8080</b></span>
+      <span class="badge">Python MoECLIP 推理 <b>:5000</b></span>
+      <span class="badge">MySQL <b>:3306</b> · Redis <b>:6379</b></span>
+      <span class="badge">React Web <b>:5174</b></span>
+      <span class="badge">DeepSeek LLM Agent</span>
+    </div>
+    <h1>BCDD 刀片涂层缺陷检测系统<br>全链路学习手册</h1>
+    <p class="sub">从「上传一张刀片图片」到「红色缺陷区域标注 + AI 分析报告 + 知识库问答」，一份通俗易懂的可视化指南，帮你彻底看懂这个项目的每一个环节，并准备好面试与课后练习。</p>
+    <div class="cta">
+      <a class="btn primary" href="#flow">▶ 查看功能全链路</a>
+      <a class="btn ghost" href="#models">模型科普：Transformer / CLIP / MoECLIP</a>
+    </div>
+  </div>
+  <div class="scroll-hint">▼ SCROLL</div>
+</header>
+
+<!-- ================= 架构总览 ================= -->
+<section id="arch">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">ARCHITECTURE</span>
+      <h2>系统架构总览</h2>
+      <p>四层架构：前端展示层 → Go 业务后端 → Python 深度学习推理层 → 数据与 AI 能力层。所有环节都是真实实现，无模拟占位。</p>
+    </div>
+    <div class="stack reveal">
+      <div class="layer">
+        <div class="l-tag" style="background:linear-gradient(135deg,#3b82f6,#2563eb)">前端展示层</div>
+        <div class="l-body">
+          <span class="chip">React + Vite (5174)</span>
+          <span class="chip">React Native / Expo (移动端)</span>
+          <span class="chip">Ant Design</span>
+          <span class="chip">ECharts 图表</span>
+          <span class="chip">Axios / Vite 代理</span>
+          <span class="l-desc">· 上传图片 · 模式选择（黑/黄涂层） · 逐张结果动画 · 历史/仪表盘/设置 · 智能问答与文档生成</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="l-tag" style="background:linear-gradient(135deg,#10b981,#059669)">Go 业务后端</div>
+        <div class="l-body">
+          <span class="chip">Gin (8080)</span>
+          <span class="chip">GORM</span>
+          <span class="chip">JWT</span>
+          <span class="chip g">/detection/upload</span>
+          <span class="chip g">/detection/batch</span>
+          <span class="chip g">/history</span>
+          <span class="chip g">/dashboard</span>
+          <span class="chip g">/agent/chat · /agent/document</span>
+          <span class="chip g">/rag/search</span>
+          <span class="l-desc">· 图片保存 · 调用推理 · 写库 · 统计聚合 · LLM Agent · 报告文档生成</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="l-tag" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)">深度学习推理层</div>
+        <div class="l-body">
+          <span class="chip v">Flask (5000)</span>
+          <span class="chip v">MoECLIP 模型</span>
+          <span class="chip v">CLIP ViT-L/14-336 主干</span>
+          <span class="chip v">MoE-LoRA 适配器</span>
+          <span class="chip v">moe_black.pth / moe_yellow.pth</span>
+          <span class="l-desc">· 文本引导零样本异常打分 · 像素级热力图 · 红色缺陷区域叠加</span>
+        </div>
+      </div>
+      <div class="layer">
+        <div class="l-tag" style="background:linear-gradient(135deg,#f59e0b,#d97706)">数据与 AI 能力</div>
+        <div class="l-body">
+          <span class="chip a">MySQL (bcdd)</span>
+          <span class="chip a">Redis</span>
+          <span class="chip a">DeepSeek LLM API</span>
+          <span class="chip a">knowledge_docs 知识库</span>
+          <span class="l-desc">· 检测记录 / 用户 / 知识文档 · 缓存 · 缺陷分析问答 · RAG 检索增强</span>
+        </div>
+      </div>
+    </div>
+    <div class="note reveal" style="margin-top:18px">💡 部署形态：后端在 WSL 中运行，Python 推理服务由 Windows 任务计划托管；MySQL 为 Windows 宿主机原生实例。WSL 内 <code>127.0.0.1:3306</code> 可能指向其他实例，因此 dev.sh 会自动探测宿主 MySQL 并注入正确 DSN。</div>
+  </div>
+</section>
+
+<!-- ================= 全链路 ================= -->
+<section id="flow">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">END-TO-END FLOW</span>
+      <h2>功能全链路（一次检测的完整旅程）</h2>
+      <p>以「用户上传一张刀片图片」为例，逐步走完从浏览器到模型再到数据库的完整链路。</p>
+    </div>
+
+    <div class="flow">
+      <div class="step reveal">
+        <div class="num">1</div>
+        <div class="body">
+          <h4>选择检测模式并上传图片 <small>Web · mobile</small></h4>
+          <p>用户在前端选择涂层模式（<span class="tag tag-black">Blade 黑色</span> <span class="tag tag-yellow">Blade_yellow 黄色</span>），上传刀片图片。Vite 开发服务器将 <span class="kw">/api</span> 请求代理到后端 8080。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">2</div>
+        <div class="body">
+          <h4>Go 后端接收并保存图片 <small>POST /api/v1/detection/upload</small></h4>
+          <p>Gin 处理器读取 multipart 表单，用 UUID 重命名图片保存到 <span class="kw">uploads/</span> 目录。无鉴权模式下记录归属默认用户（ID=1）。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">3</div>
+        <div class="body">
+          <h4>调用 Python MoECLIP 推理服务 <small>POST :5000/predict</small></h4>
+          <p>Go 后端向 Flask 推理服务发送 <span class="kw">{image_path, mode}</span>，mode 由 blade_type 推断（yellow/黄 → yellow，否则 black）。若首次失败会自动重新探测推理服务地址并重试。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">4</div>
+        <div class="body">
+          <h4>Python 加载真实模型权重</h4>
+          <p>加载 CLIP ViT-L/14-336 基础主干（<span class="kw">ViT-L-14-336px.pt</span>）+ 对应模式的 MoE-LoRA 适配器（<span class="kw">moe_black.pth</span> 或 <span class="kw">moe_yellow.pth</span>），双模型按模式懒加载、缓存复用。CPU 推理，单张约 0.3–3 秒。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">5</div>
+        <div class="body">
+          <h4>MoECLIP 前向推理：文本引导异常打分</h4>
+          <p>图像经 CLIP 主干得到 <span class="kw">det_token</span>（图像级特征）与 <span class="kw">seg_tokens</span>（patch 级特征）；文本侧用「正常/异常」两组提示模板经 <span class="kw">text_adapter</span> 编码为 [768,2] 文本特征。见下方「MoECLIP 内部原理」。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">6</div>
+        <div class="body">
+          <h4>ok/ng 判定 + 缺陷区域定位</h4>
+          <p><span class="kw">图像级</span>：det_token 与「异常」文本的余弦相似度映射到 [0,1]，&gt; 阈值 0.5 判 <b style="color:var(--red)">ng</b>。<span class="kw">像素级</span>：seg_tokens 与「正常/异常」文本的余弦差构成异常热力图，仅 ng 时按相对阈值（0.6）分割出红色区域。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">7</div>
+        <div class="body">
+          <h4>生成标注图 <small>_moe_result.png</small></h4>
+          <p>在原始图片上以红色叠加缺陷区域（blend 0.5），保存为 <span class="kw">xxx_moe_result.png</span>，返回 result / confidence / defect_area / description 等元数据。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">8</div>
+        <div class="body">
+          <h4>Go 后端写入 MySQL</h4>
+          <p>检测记录（图片路径、标注图路径、blade 类型、结果、缺陷类型、置信度、面积、描述、来源）通过 GORM 写入 <span class="kw">detection_records</span> 表，随后返回前端。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">9</div>
+        <div class="body">
+          <h4>前端展示结果</h4>
+          <p>展示原图 / 标注图对比、ok/ng 徽标、置信度、缺陷面积。批量检测时后端逐张推理并入库，前端显示逐张进度动画。</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="num">10</div>
+        <div class="body">
+          <h4>历史 · 仪表盘 · AI 分析 · 知识问答</h4>
+          <p><span class="tag">/history</span> 分页查询记录；<span class="tag">/dashboard</span> 统计总数/合格/不合格/缺陷分布/趋势；<span class="tag">/agent/chat</span> 用 DeepSeek LLM 回答缺陷成因与预防；<span class="tag">/agent/document</span> 真实生成 Word/PDF/PPT 报告；<span class="tag">/rag/search</span> 从 knowledge_docs 检索工艺知识。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="note reveal">🧭 数据流总结：<b>前端 → Go(8080) → Python MoECLIP(5000) → 标注图/元数据 → Go → MySQL(3306) → 前端展示 / Agent(DeepSeek) / RAG(知识库)</b>，Redis 作为辅助缓存，缺省不影响主流程。</div>
+  </div>
+</section>
+
+<!-- ================= MoECLIP 内部 ================= -->
+<section id="moe-inner">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">INSIDE MoECLIP</span>
+      <h2>MoECLIP 推理内部原理</h2>
+      <p>这是本项目最有技术含量的部分：如何用「冻结的 CLIP 主干 + 可训练的 MoE-LoRA 适配器」实现文本引导的零样本异常检测。</p>
+    </div>
+
+    <div class="card reveal">
+      <h4 style="font-size:17px;color:var(--cyan);margin-bottom:12px">双分支结构：图像侧 & 文本侧</h4>
+      <div class="arch">
+        <span class="box">输入图片</span><span class="arr">→</span>
+        <span class="box">CLIP ViT-L/14-336<br><small>(冻结主干)</small></span><span class="arr">→</span>
+        <span class="box">image_adapter<br><small>det_proj + seg_proj</small></span><span class="arr">→</span>
+        <span class="box" style="border-color:var(--green)">det_token (图像级)</span>
+        <span class="box" style="border-color:var(--green)">seg_tokens (patch级)</span>
+      </div>
+      <div class="arch">
+        <span class="box">提示模板<br><small>"a damaged {}" 等</small></span><span class="arr">→</span>
+        <span class="box">text_adapter<br><small>(MoE-LoRA)</small></span><span class="arr">→</span>
+        <span class="box" style="border-color:var(--amber)">文本特征 [768, 2]<br><small>正常 | 异常</small></span>
+      </div>
+
+      <div class="subflow">
+        <div class="sf">
+          <h5>① 图像级异常分数</h5>
+          <p>det_token 与「异常」文本列做余弦相似度，映射到 [0,1] 作为图像级异常分数。</p>
+          <span class="f">score &gt; 0.5 → ng</span>
+        </div>
+        <div class="sf">
+          <h5>② 像素级热力图</h5>
+          <p>seg_tokens 分别与「正常」「异常」文本求余弦差，多尺度求和 → 平均异常倾向热力图。</p>
+          <span class="f">diff = c_ng − c_ok</span>
+        </div>
+        <div class="sf">
+          <h5>③ 缺陷区域叠加</h5>
+          <p>仅 ng 时按相对阈值分割热力图，在原图上以红色半透明叠加缺陷区域并保存标注图。</p>
+          <span class="f">REL_THRESHOLD = 0.6</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="card">
+        <h4 style="color:var(--cyan);margin-bottom:8px">为什么能「零样本」检测？</h4>
+        <p style="color:var(--sub);font-size:14px">传统缺陷分类需要大量「正常/缺陷」标注样本训练分类头；而 CLIP 把图像和文本映射到同一向量空间，MoECLIP 只需用 <b>文本描述</b>（如 "a damaged carbide blade"）作为类别原型，即可对未见过的缺陷类型做相似度判定——这就是文本引导的零样本异常检测（Zero-Shot Anomaly Detection）。</p>
+      </div>
+      <div class="card">
+        <h4 style="color:var(--cyan);margin-bottom:8px">MoE + LoRA 解决什么问题？</h4>
+        <p style="color:var(--sub);font-size:14px"><b>LoRA</b>：只训练低秩增量矩阵，适配器权重仅几 MB，避免全量微调大模型；<b>MoE</b>：多个专家（本模型 4 专家、Top-2 路由）分工处理不同涂层缺陷模式，路由器按输入动态选择专家，提升表达能力和泛化性，同时保持推理开销可控。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 模型科普 ================= -->
+<section id="models">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">MODEL KNOWLEDGE</span>
+      <h2>经典模型拓展：Transformer → CLIP → MoECLIP</h2>
+      <p>从 2017 年的 Transformer 开始，沿着「自注意力 → 图文对比学习 → 高效适配」的技术脉络，理解本项目模型的来龙去脉。</p>
+    </div>
+
+    <div class="tabs reveal">
+      <button class="tab-btn on" data-tab="t1">① Transformer</button>
+      <button class="tab-btn" data-tab="t2">② CLIP</button>
+      <button class="tab-btn" data-tab="t3">③ MoECLIP</button>
+    </div>
+
+    <!-- Transformer -->
+    <div class="tab-panel on" id="t1">
+      <div class="model-card">
+        <h3>Transformer</h3>
+        <div class="meta">Vaswani et al., "Attention Is All You Need", NeurIPS 2017 · 机器翻译 → 现代大模型基石</div>
+        <p><b>核心思想：</b>完全抛弃 RNN/CNN 的顺序与局部归纳偏置，用<b>自注意力（Self-Attention）</b>建模序列内任意位置间的依赖，可并行计算。</p>
+
+        <h4>1. 自注意力机制</h4>
+        <p>输入序列每个 token 生成 Query(Q)、Key(K)、Value(V) 三个向量，注意力权重由 Q 与 K 的点积决定：</p>
+        <div class="formula">Attention(Q,K,V) = softmax(<span class="hl">QK<sup>T</sup> / √d<sub>k</sub></span>) · V</div>
+        <ul>
+          <li><b>除以 √d<sub>k</sub></b>：防止点积过大导致 softmax 梯度消失，使分布更平滑。</li>
+          <li><b>Q 表示"我要找什么"</b>，<b>K 表示"我是什么"</b>，<b>V 表示"我携带的信息"</b>；权重越大，该位置信息被聚合得越多。</li>
+        </ul>
+
+        <h4>2. 多头注意力（Multi-Head）</h4>
+        <p>把 Q/K/V 拆成 h 个头分别做注意力，再拼接线性投影。每个头关注不同子空间（如语法关系、指代、局部/远程依赖），增强表达能力。</p>
+
+        <h4>3. 位置编码</h4>
+        <p>注意力本身对位置不敏感（置换等变），必须注入位置信息。原论文用不同频率的正弦/余弦函数，也可用可学习位置编码，或如 RoPE 的相对位置编码。</p>
+
+        <h4>4. 残差 + LayerNorm + FFN</h4>
+        <div class="formula">Layer(x) = LayerNorm(x + Sublayer(x))<br>FFN(x) = max(0, xW₁ + b₁)W₂ + b₂</div>
+        <p>每个子层后接残差连接与 LayerNorm，前馈网络（FFN）提供非线性变换，通常是隐藏层 4 倍宽的两层 MLP（含 GELU/ReLU 激活）。</p>
+
+        <h4>5. Encoder-only / Decoder-only</h4>
+        <ul>
+          <li><b>Encoder-only（BERT）</b>：双向上下文，适合理解/分类/检索。</li>
+          <li><b>Decoder-only（GPT）</b>：因果掩码自回归，适合生成；现代 LLM 几乎都是这一路线。</li>
+          <li><b>Encoder-Decoder（T5/BART）</b>：序列到序列，适合翻译/摘要。</li>
+        </ul>
+
+        <div class="note">📌 与项目的联系：CLIP 的图像编码器就是 ViT（Vision Transformer），把图片切成 patch 当作 token 序列送进 Transformer；DeepSeek 等 LLM 也是 Decoder-only Transformer。</div>
+      </div>
+    </div>
+
+    <!-- CLIP -->
+    <div class="tab-panel" id="t2">
+      <div class="model-card">
+        <h3>CLIP（Contrastive Language–Image Pre-training）</h3>
+        <div class="meta">Radford et al., OpenAI, 2021 · 4 亿图文对 · 连接视觉与语言</div>
+        <p><b>核心思想：</b>用<b>对比学习</b>把图片与文本描述映射到同一向量空间，训练后无需微调即可零样本完成图像分类、检索等任务。</p>
+
+        <h4>双塔结构</h4>
+        <div class="arch">
+          <span class="box">图像 → Image Encoder<br><small>ViT / ResNet</small></span>
+          <span class="box" style="border-color:var(--green)">图像特征 I</span>
+          <span class="box">文本 → Text Encoder<br><small>Transformer</small></span>
+          <span class="box" style="border-color:var(--green)">文本特征 T</span>
+        </div>
+
+        <h4>对比学习损失（InfoNCE）</h4>
+        <p>一个 batch 有 N 张图、N 条文本，构成 N×N 相似度矩阵；对角线是「匹配对」（正样本），其余是负样本。目标是让正样本相似度最高：</p>
+        <div class="formula">L = −<span class="hl">log</span> [ exp(sim(Iᵢ,Tᵢ)/τ) / Σⱼ exp(sim(Iᵢ,Tⱼ)/τ) ]  （对称版本同理由文本→图像）</div>
+        <ul>
+          <li><b>τ（温度系数）</b>：控制相似度分布锐利程度。</li>
+          <li><b>为什么用对比学习而非分类</b>：分类需要固定类别集且标注昂贵；对比学习用自然语言作为监督信号，类别数量开放、可零样本扩展。</li>
+        </ul>
+
+        <h4>零样本分类</h4>
+        <p>对每个候选类别构造提示模板（如 <span class="kw">"a photo of a {label}"</span>），用文本编码器得到类别原型，再与图像特征算余弦相似度，取最高者。提示模板的措辞对效果有明显影响。</p>
+
+        <h4>在本项目中的角色</h4>
+        <ul>
+          <li>主干为 <b>ViT-L/14-336</b>：Large 规模、patch 14×14、输入 336×336（比原始 224 更大，细节更好）。</li>
+          <li>CLIP 主干<b>被冻结</b>，只训练 MoE-LoRA 适配器，从而复用海量预训练知识、避免小数据集过拟合。</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- MoECLIP -->
+    <div class="tab-panel" id="t3">
+      <div class="model-card">
+        <h3>MoECLIP（本项目采用）</h3>
+        <div class="meta">MoE-LoRA 适配的 CLIP 异常检测模型 · CVPR 2026 · github.com/CoCoRessa/MoECLIP</div>
+        <p><b>定位：</b>在 CLIP 基础上引入 <b>MoE（Mixture-of-Experts）</b> 与 <b>LoRA</b>，训练轻量适配器完成工业缺陷检测与定位，权重仅几十 MB。</p>
+
+        <h4>① LoRA：低秩适配</h4>
+        <p>冻结原始权重 W，只学习低秩增量 ΔW = B·A（B∈R^{d×r}, A∈R^{r×d}, r 很小，如 8）。前向时 W′ = W + α·BA。参数量从 d×d 降到 2·d·r，训练快、易部署。</p>
+
+        <h4>② MoE：混合专家</h4>
+        <p>多个专家网络（本项目 4 个专家）共享输入，由一个<b>路由器（Router）</b>为每个 token/层输出 Top-K 权重（本项目 Top-2），加权组合专家输出。不同专家可 specialize 到不同涂层缺陷模式。</p>
+        <div class="formula">MoE(x) = Σ<sub>i ∈ TopK</sub> g(x)ᵢ · Expertᵢ(x)</div>
+
+        <h4>③ MoE + LoRA 结合</h4>
+        <p>每个专家本身是一个 LoRA 分支（MoE-LoRA / FoFS），路由器决定融合哪些 LoRA 专家——既保留 LoRA 的低参数量，又获得 MoE 的容量与泛化，还支持多任务（如黑/黄涂层不同模式）共享主干。</p>
+
+        <h4>④ 本项目适配细节</h4>
+        <ul>
+          <li><span class="kw">MOE_ARGS</span>：use_paa=True、levels=[6,12,18,24]、moe_layers=[5,11,17,23]、moe_r=8、moe_num_experts=4、moe_top_k=2、relu=False。</li>
+          <li><span class="kw">image_adapter</span>（44 个键）承载 det_proj/seg_proj，<span class="kw">text_adapter</span> 承载文本侧适配；load_state_dict strict=False 忽略缺失的 CLIP 主干键。</li>
+          <li>两个模式权重（black/yellow）复用同一 CLIP 主干，按 mode 懒加载。</li>
+          <li>阈值：<span class="kw">DEFECT_THRESHOLD=0.5</span>（ok/ng）、<span class="kw">DEFECT_REL_THRESHOLD=0.6</span>（红色区域）。</li>
+        </ul>
+
+        <div class="note">🔬 与纯分类器的区别：输出是「异常分数 + 定位图」而非「类别概率」，天然适配"只关心有没有缺陷、缺陷在哪"的工业质检场景，且新增缺陷类型无需重新训练。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 面试题 ================= -->
+<section id="interview">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">INTERVIEW</span>
+      <h2>项目面试题（含参考答案）</h2>
+      <p>点击展开答案。涵盖架构设计、模型原理、工程落地三大类，标注了考察方向。</p>
+    </div>
+
+    <details class="qa reveal">
+      <summary>请介绍你这个项目的整体架构 <span class="qtype project">架构</span></summary>
+      <div class="ans">前端 React（Web）+ React Native（移动端）→ Go/Gin 后端（8080，负责文件、业务、统计、Agent）→ Python Flask 推理服务（5000，加载真实 MoECLIP 权重做缺陷检测）→ MySQL（检测记录/用户/知识库）与 Redis（缓存）。LLM 通过 OpenAI 兼容接口对接 DeepSeek，提供缺陷分析与问答。核心设计是<b>「Go 管业务、Python 管模型」</b>的双服务拆分，解耦业务与推理，方便模型独立升级与部署。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>为什么选 MoECLIP 而不是传统 CNN 分类器做缺陷检测？<span class="qtype model">模型选型</span></summary>
+      <div class="ans">① 工业缺陷样本少且类别开放，CNN 分类需要大量标注且无法覆盖未见缺陷；② MoECLIP 用文本引导的<b>零样本异常检测</b>，只需正常/异常语义即可打分；③ 它同时输出<b>图像级分数（ok/ng）和像素级定位图（缺陷区域）</b>，一个模型解决"有没有 + 在哪"；④ 基于冻结的 CLIP 主干 + MoE-LoRA 轻量适配，权重仅几十 MB，工控机 CPU 可实时推理。缺点是需要提示词工程与阈值标定。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>MoECLIP 推理的完整流程是怎样的？<span class="qtype model">模型细节</span></summary>
+      <div class="ans">① 图像经 CLIP ViT-L/14-336 主干（冻结）得到 det_token 与多尺度 seg_tokens；② 文本侧将「正常/异常」两组提示模板经 text_adapter 编码、归一化、组内平均得到 [768,2] 文本特征；③ 图像级：det_token 与「异常」列余弦相似度映射 [0,1] 得到图像级异常分数，>0.5 判 ng；④ 像素级：seg_tokens 分别与「正常」「异常」文本求余弦差并多尺度平均，得到异常热力图；⑤ 仅 ng 时按相对阈值分割热力图，在原图叠加红色缺陷区域生成标注图，返回 confidence / defect_area / description。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>ok/ng 判定阈值和红色区域的阈值是什么关系？怎么确定的？<span class="qtype model">阈值设计</span></summary>
+      <div class="ans">两个独立阈值：<span class="kw">DEFECT_THRESHOLD=0.5</span> 作用于图像级异常分数，决定 ok/ng；<span class="kw">DEFECT_REL_THRESHOLD=0.6</span> 作用于归一化后的像素级热力图，决定哪些像素标红。图像级分数更可靠（全局语义），像素级只用于定位。工程上可用验证集 ROC/PR 曲线选阈值，平衡漏检（客户更在意）与误报（影响效率）。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>黑/黄两个模型权重是什么关系？为什么分成两个？<span class="qtype project">业务设计</span></summary>
+      <div class="ans">对应数据集两个涂层模式（Blade 黑色、Blade_yellow 黄色），各自训练了 MoE-LoRA 适配器权重（moe_black.pth / moe_yellow.pth）。它们共享同一个冻结 CLIP 主干，前端按 blade_type 二选一加载。好处：不同涂层的光学特征差异大，分模式训练可提升准确率；共享主干避免重复加载（约 900MB 的 CLIP 只加载一次）。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>Go 和 Python 双服务怎么通信？失败如何处理？<span class="qtype project">工程落地</span></summary>
+      <div class="ans">Go 通过 HTTP 调用 Flask 的 <span class="kw">/predict</span>（JSON 传 image_path + mode）。服务启动时自动探测推理服务可达地址（含 WSL 网关 IP 等候选）；首次调用失败会重新探测并重试一次；推理服务不可达时接口直接报错，<b>不做假模拟</b>，保证结果可信。批量检测由 Go 逐张调用并入库。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>检测记录存哪张表？字段怎么设计？<span class="qtype project">数据库</span></summary>
+      <div class="ans"><span class="kw">detection_records</span>：id、user_id、image_path（原图）、result_image_path（MoECLIP 标注图）、thumbnail_path、blade_type、blade_id、result(ok/ng)、defect_type、confidence、defect_area、defect_regions、description、source(web/mobile)、created_at、deleted_at（软删除）。索引覆盖 user_id/result/defect_type/blade_type/created_at 等查询路径；仪表盘按 created_at 分组统计趋势。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>批量检测是怎么实现的？<span class="qtype project">性能</span></summary>
+      <div class="ans">前端多文件上传到 <span class="kw">/detection/batch</span>，Go 逐张保存 → 逐张调用 MoECLIP（单张 CPU 约 0.3–3s）→ 逐张写库，返回 {total, success, failed, results}。推理服务端同时提供 /batch_predict 可一次传入多路径。前端拿到结果数组逐张渲染进度动画。当前是串行逐张，若要更高效可加并发池（注意 CPU 推理服务本身是单线程 Flask）。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>Agent 是怎么接入 LLM 的？不配 Key 会怎样？<span class="qtype project">AI 集成</span></summary>
+      <div class="ans">Go 侧用 OpenAI 兼容接口调用 <span class="kw">POST {base}/chat/completions</span>，携带 system+user 提示词；DeepSeek 的模型名必须小写（deepseek-v4-flash），代码里针对 deepseek 站点自动转小写。LLM Key 通过 data/llm.env 注入。未配置 Key 时走 <b>fallbackResponse</b> 返回固定模板（降级而非造假），配置后即真实调用。系统设置页可配置 MySQL 连接（自动建库）。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>文档生成（Word/PDF/PPT）是怎么做到的？<span class="qtype project">工程实现</span></summary>
+      <div class="ans">Go 标准库 + fpdf 生成真实文件：docx/pptx 本质是 ZIP 包内 OOXML，用 archive/zip 手写最小合法结构（Content Types、rels、document.xml / slide1.xml 等）；PDF 用 fpdf 并加载系统中文字体（simhei.ttf）保证中文不乱码。内容先由 LLM 根据检测记录生成报告文本，再按行切段填入文档，返回 {type, name, url} 由前端下载。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>RAG 知识库检索是怎么实现的？<span class="qtype project">RAG</span></summary>
+      <div class="ans">预置 7 篇刀片涂层知识文档存在 MySQL <span class="kw">knowledge_docs</span> 表（工艺参数/缺陷案例/操作规程等分类）。检索时对 title/content/category/tags 做 LIKE 关键词匹配，按 top_k 返回。当前为关键词检索（真实查库）；若要语义检索，可后续接 Embedding 模型 + 向量库（docker-compose 里预留了 Milvus）。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>WSL/Windows 混合部署踩过哪些坑？<span class="qtype project">部署</span></summary>
+      <div class="ans">① WSL 内 127.0.0.1 ≠ Windows 的 127.0.0.1，Go 后端要访问 Windows 的 Python/MySQL 需用 WSL 网关 IP，dev.sh 自动探测注入；② WSL 里没有 go 时用 Windows go.exe 交叉编译，必须用 WSLENV 传 GOOS=linux 且输出用相对路径；③ go.log 被 Windows 进程占用会导致 WSL 写日志 Permission denied，需先停旧进程；④ WSL 内可能存在多个 MySQL 实例，误连会导致中文乱码，需探测宿主实例。</div>
+    </details>
+
+    <details class="qa reveal">
+      <summary>如果产线突然缺陷率升高，你会怎么排查？<span class="qtype project">综合</span></summary>
+      <div class="ans">① 先区分是<b>模型误报</b>还是<b>工艺异常</b>：抽检误报样本，看置信度分布与缺陷区域定位是否合理；② 用 Agent 分析缺陷类型、缺陷面积统计，按 blade_type/时间分组看趋势；③ 结合知识库（剥落/气泡/裂纹成因）与 LLM 给出工艺侧排查建议（前处理、沉积参数、装炉方式）；④ 调整阈值或采集新样本重训适配器。整个闭环由「检测 + 统计 + Agent + RAG」四件套支撑。</div>
+    </details>
+  </div>
+</section>
+
+<!-- ================= 课后练习 ================= -->
+<section id="practice">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="tag">PRACTICE</span>
+      <h2>课后练习（24 题，三组难度）</h2>
+      <p>A 组打基础（Transformer/CLIP），B 组练实战（MoECLIP/项目），C 组是开放思考题。点击展开参考答案。</p>
+    </div>
+
+    <!-- A组 -->
+    <div class="pg reveal">
+      <div class="pg-head">
+        <span class="pg-num pg-a">A 组 · 基础</span>
+        <h3>Transformer 与 CLIP 核心概念</h3>
+      </div>
+      <div class="pg-desc">检验对自注意力、对比学习、零样本等基础概念的掌握。</div>
+
+      <details class="qa"><summary>1. 写出自注意力的公式，并解释为什么除以 √dₖ。<span class="qtype practice">选择/简答</span></summary>
+        <div class="ans">Attention(Q,K,V)=softmax(QK<sup>T</sup>/√dₖ)V。除以 √dₖ 是为了稳定梯度：Q·K 的方差随维度 dₖ 增大而增大，点积过大时 softmax 会趋于 one-hot 导致梯度消失，缩放后分布更平滑。</div>
+      </details>
+      <details class="qa"><summary>2. Multi-Head Attention 相比单头注意力有什么好处？<span class="qtype practice">简答</span></summary>
+        <div class="ans">多个头并行关注不同子空间：有的头学习语法/指代关系，有的关注局部或远程依赖；最后拼接投影，提升表达能力且计算可并行。本质是"多个弱注意力器集成"。</div>
+      </details>
+      <details class="qa"><summary>3. 为什么 Transformer 需要位置编码？有哪些常见方案？<span class="qtype practice">简答</span></summary>
+        <div class="ans">注意力是置换等变的（对输入顺序不敏感），若不注入位置信息，"猫追狗"和"狗追猫"会得到相同表示。常见方案：sinusoidal 固定编码（原论文）、可学习位置编码（BERT）、相对位置编码（T5）、RoPE（LLaMA 等）与 ALiBi。</div>
+      </details>
+      <details class="qa"><summary>4. Encoder-only、Decoder-only、Encoder-Decoder 三种架构各适合什么任务？<span class="qtype practice">选择</span></summary>
+        <div class="ans">Encoder-only（BERT）：双向上下文，适合分类、检索、NER 等理解任务；Decoder-only（GPT）：因果掩码自回归，适合文本生成，也是现代 LLM 主流；Encoder-Decoder（T5）：适合翻译、摘要等序列到序列任务。</div>
+      </details>
+      <details class="qa"><summary>5. 什么是 LayerNorm？为什么 Transformer 用它而不是 BatchNorm？<span class="qtype practice">简答</span></summary>
+        <div class="ans">LayerNorm 对每个样本的所有特征维度做归一化（均值 0 方差 1，再仿射变换），与 batch 大小无关；Transformer 序列长度可变，BatchNorm 依赖 batch 统计量且训练/推理行为不一致，LayerNorm 更稳定。NLP 常用 Pre-LN（残差前归一化）使深层训练更稳。</div>
+      </details>
+      <details class="qa"><summary>6. CLIP 的训练目标是什么？画出 N×N 相似度矩阵的监督信号。<span class="qtype practice">简答</span></summary>
+        <div class="ans">对比学习（InfoNCE）。一个 batch N 张图 + N 条文本 → N×N 相似度矩阵，对角线（Iᵢ,Tᵢ）为正样本，其余为负样本。损失让每行的对角线项最大（图→文方向）且每列的对角线项最大（文→图方向），即对称交叉熵。</div>
+      </details>
+      <details class="qa"><summary>7. CLIP 为什么用对比学习而不是训练一个多分类头？<span class="qtype practice">简答</span></summary>
+        <div class="ans">分类头只能识别固定类别、需要大量标注；对比学习用自然语言作监督，类别开放：训练时只需要"这张图和这句话匹配"，推理时任意类别都能用文本描述构造原型做零样本分类。数据来自互联网海量图文对，成本低、扩展性好。</div>
+      </details>
+      <details class="qa"><summary>8. 温度系数 τ 在对比学习中起什么作用？<span class="qtype practice">简答</span></summary>
+        <div class="ans">τ 缩放相似度：τ 小 → 相似度分布更尖锐，对难负样本更敏感（硬负样本惩罚更强），但过小会导致训练不稳定；τ 大 → 分布平滑，容易忽略难样本。通常在 0.01–0.1 量级。</div>
+      </details>
+    </div>
+
+    <!-- B组 -->
+    <div class="pg reveal">
+      <div class="pg-head">
+        <span class="pg-num pg-b">B 组 · 实战</span>
+        <h3>MoECLIP 与项目实现</h3>
+      </div>
+      <div class="pg-desc">结合本项目代码，理解异常检测与工程落地细节。</div>
+
+      <details class="qa"><summary>9. 本项目 MoECLIP 里"图像级"和"像素级"两条分支分别输出什么？<span class="qtype practice">简答</span></summary>
+        <div class="ans">图像级：det_token 与「异常」文本余弦相似度 → 图像级异常分数 → 判 ok/ng；像素级：seg_tokens 与「正常/异常」文本余弦差 → 异常热力图 → 阈值分割出缺陷区域并标红。前者回答"有没有"，后者回答"在哪"。</div>
+      </details>
+      <details class="qa"><summary>10. 为什么 det_token 判 ok/ng 比像素级更可靠？<span class="qtype practice">简答</span></summary>
+        <div class="ans">det_token 是整张图的全局语义特征（[CLS] 类 token），聚合了全局上下文；像素级 token 是局部 patch 特征，对噪声/光照更敏感。代码注释也明确"图像级异常分数最可靠，用于 ok/ng 判定；像素级用于定位"。</div>
+      </details>
+      <details class="qa"><summary>11. 两个权重文件 moe_black.pth / moe_yellow.pth 的 state_dict 长什么样？<span class="qtype practice">代码理解</span></summary>
+        <div class="ans">dict 含 epoch、optimizer_state_dict、text_adapter（1 个键）、image_adapter（44 个键）。加载时把键加前缀 image_adapter./text_adapter. 后 load_state_dict(strict=False)，缺失的 744 个键是冻结的 CLIP 主干权重，可忽略。</div>
+      </details>
+      <details class="qa"><summary>12. 加载模型时为什么用 strict=False？<span class="qtype practice">代码理解</span></summary>
+        <div class="ans">MoECLIP 包装类里包含了冻结的 CLIP 主干，而权重文件只保存了可训练的适配器（image_adapter/text_adapter），主干权重在 create_model 时已加载。strict=False 允许只匹配适配器部分键，缺失的 CLIP 键由已有主干补齐。</div>
+      </details>
+      <details class="qa"><summary>13. 提示词模板在文本特征构造中起什么作用？<span class="qtype practice">模型细节</span></summary>
+        <div class="ans">模板如 "a damaged {real_name}"、"a photo of a damaged carbide blade." 让文本与真实图像描述风格对齐（分布匹配），比裸类别名效果好；正常/异常两组模板各自平均后归一化得到类原型，再与图像特征比较。</div>
+      </details>
+      <details class="qa"><summary>14. 为什么本项目把推理做成独立 Python 服务而不是 Go 直接调模型？<span class="qtype practice">架构</span></summary>
+        <div class="ans">① 生态：PyTorch/Flask 生态成熟，模型代码与训练一致；② 解耦：模型可独立升级、加 GPU 不影响业务；③ 进程隔离：模型占内存大（CLIP ~900MB+），崩溃不影响 Go 业务；④ Go 专注高并发业务逻辑与 IO。代价是多一次网络调用与进程间数据传递。</div>
+      </details>
+      <details class="qa"><summary>15. 批量检测结果里 success/failed 怎么统计？单张失败会中断整批吗？<span class="qtype practice">代码理解</span></summary>
+        <div class="ans">BatchProcess 逐张调用 ProcessImage，成功 success++ 并收集结果，失败只记日志不中断，最后返回 {total, success, failed, results}。设计上保证"一张失败不拖垮整批"。</div>
+      </details>
+      <details class="qa"><summary>16. 仪表盘统计里"今日检测数"怎么算的？<span class="qtype practice">代码理解</span></summary>
+        <div class="ans">以 created_at &gt;= 当日 00:00:00 过滤计数（today_detections、today_ng_count），而不是直接复用总数——这正是一个修过的 bug：早期版本误把 total 当作 today。</div>
+      </details>
+      <details class="qa"><summary>17. 前端上传走 Vite 代理，生产环境应该怎么部署？<span class="qtype practice">部署</span></summary>
+        <div class="ans">开发：Vite proxy 把 /api、/uploads、/reports 转发到 8080。生产：`npm run build` 产出静态 dist，由 Nginx 托管并反代 /api 到 Go、/uploads 和 /reports 到静态或 Go，同一域名避免跨域。</div>
+      </details>
+      <details class="qa"><summary>18. 为什么文档生成要手写 docx/pptx 的 ZIP+XML 结构？<span class="qtype practice">工程</span></summary>
+        <div class="ans">docx/pptx 本质是 OOXML 的 ZIP 包，标准库 archive/zip 即可构造最小合法结构（[Content_Types].xml、_rels、document.xml 等），无需引入重量级 Office 库，且离线可用（模块代理受限时也能构建）。PDF 用 fpdf + 系统 CJK 字体保证中文。</div>
+      </details>
+      <details class="qa"><summary>19. Redis 在系统里承担什么角色？不可用会怎样？<span class="qtype practice">工程</span></summary>
+        <div class="ans">缓存用户信息（user:info:{id}，1 小时过期）与登录态相关辅助。InitRedis 失败只告警不退出，主流程（检测/历史/统计）全部走 MySQL，Redis 缺失不影响核心功能——是"可用性优先"的降级设计。</div>
+      </details>
+    </div>
+
+    <!-- C组 -->
+    <div class="pg reveal">
+      <div class="pg-head">
+        <span class="pg-num pg-c">C 组 · 进阶</span>
+        <h3>开放思考与设计题</h3>
+      </div>
+      <div class="pg-desc">没有标准答案，重在思路。适合面试深挖或技术方案讨论。</div>
+
+      <details class="qa"><summary>20. 如果缺陷类别从 2 类扩到 8 类（划痕/气泡/裂纹…），你会怎么改？<span class="qtype practice">开放</span></summary>
+        <div class="ans">思路：① 检测框架层面，MoECLIP 是异常检测（有/无+定位），多分类可另接分类头，按 blade_type 选择；② 数据层面，为每类收集样本，微调 text_adapter 的类别原型或加分类 LoRA 头；③ 工程层面，defect_type 枚举扩展、前端缺陷色板/文案扩展、仪表盘分布图自动适配；④ 评估层面，逐类算准确率/召回，警惕长尾类别。</div>
+      </details>
+      <details class="qa"><summary>21. 如何在不重训模型的前提下降低误报率？<span class="qtype practice">开放</span></summary>
+        <div class="ans">① 调高 DEFECT_THRESHOLD（牺牲召回换精确率）；② 提示词工程：优化正常/异常模板，或加场景词（如 "blade edge coating"）；③ 后处理：对可疑样本用置信度区间做"待人工复核"分流；④ 多帧/多角度投票（产线拍照场景）；⑤ 用 RAG+Agent 对 ng 结果自动复核解释。</div>
+      </details>
+      <details class="qa"><summary>22. 线上效果变差（比如换了光源），如何快速发现并定位？<span class="qtype practice">开放</span></summary>
+        <div class="ans">监控三件套：① 检测分布漂移——ok/ng 比例、置信度分布、defect_area 分布按时间画趋势图；② 抽样人工复核标注真值，算线上准确率；③ 归因：对比训练集与线上图的光照/分辨率/角度差异（域漂移），用 Agent 生成诊断报告。缓解：光照归一化预处理、域自适应适配器微调、定期用新样本重训。</div>
+      </details>
+      <details class="qa"><summary>23. 推理服务要支持多实例横向扩展，Go 侧怎么配合？<span class="qtype practice">开放</span></summary>
+        <div class="ans">① 推理服务无状态化（不依赖本地内存模型缓存之外的共享状态），可多副本部署；② Go 侧加负载均衡/健康检查，探测失败自动切换（现有 probeInferenceHost 已是多候选机制，可扩展为实例列表）；③ 任务队列：批量任务入 Redis Stream/消息队列，worker 消费，前端轮询或 SSE 拿进度；④ 模型文件放共享存储（NFS/S3），实例启动懒加载。</div>
+      </details>
+      <details class="qa"><summary>24. 如何把 RAG 从关键词检索升级为语义检索？<span class="qtype practice">开放</span></summary>
+        <div class="ans">① 引入 Embedding 模型（如 bge-m3 / text-embedding）把文档切块向量化，存入向量库（docker-compose 已预留 Milvus + etcd + MinIO）；② 查询时 query 向量化 → 向量相似度检索 top-k → 结合关键词做混合检索（Hybrid Search）→ 重排（Rerank）；③ 文档入库与检测记录联动（如把 ng 案例自动沉淀为知识文档），形成数据飞轮。</div>
+      </details>
+    </div>
+
+    <div class="card reveal" style="margin-top:8px">
+      <h4 style="color:var(--cyan);margin-bottom:10px">📚 推荐延伸学习路径</h4>
+      <div class="kp-grid">
+        <div class="kp"><div class="kp-icon">📖</div><h4>《Attention Is All You Need》</h4><p>Transformer 原始论文，逐节精读 Self-Attention 与 Multi-Head。</p></div>
+        <div class="kp"><div class="kp-icon">🖼️</div><h4>CLIP 论文 + 官方代码</h4><p>理解双塔对比学习、prompt ensembling、零样本分类流程。</p></div>
+        <div class="kp"><div class="kp-icon">🧩</div><h4>LoRA / QLoRA</h4><p>低秩适配原理与高效微调，结合本项目 adapter 权重理解。</p></div>
+        <div class="kp"><div class="kp-icon">⚙️</div><h4>Mixture-of-Experts</h4><p>路由策略、Top-K、负载均衡 loss，了解 Switch Transformer / MoE-Mamba。</p></div>
+        <div class="kp"><div class="kp-icon">🔍</div><h4>Anomaly Detection 综述</h4><p>对比 PatchCore / PaDiM / WinCLIP，理解工业异常检测主流路线。</p></div>
+        <div class="kp"><div class="kp-icon">🚀</div><h4>RAG + Agent 工程</h4><p>向量检索、Hybrid Search、Rerank、Function Calling，完善本项目 AI 层。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    BCDD · 刀片涂层缺陷检测系统学习手册 — 基于真实代码与 MoECLIP 推理流程整理<br>
+    <span style="font-size:12px">Go · Gin · GORM · Python · PyTorch · Flask · React · DeepSeek LLM · MySQL · Redis</span>
+  </div>
+</footer>
+
+<button id="toTop" title="返回顶部">↑</button>
+
+<script>
+/* Tab 切换 */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById(btn.dataset.tab).classList.add('on');
+  });
+});
+
+/* 滚动显现 */
+const io=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});
+},{threshold:.08});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+/* 导航高亮 */
+const secs=[...document.querySelectorAll('section[id]')];
+const navLinks=[...document.querySelectorAll('nav .links a')];
+const navIo=new IntersectionObserver(es=>{
+  es.forEach(e=>{
+    if(e.isIntersecting){
+      const id=e.target.id;
+      navLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));
+    }
+  });
+},{rootMargin:'-40% 0px -55% 0px'});
+secs.forEach(s=>navIo.observe(s));
+
+/* 返回顶部 */
+const toTop=document.getElementById('toTop');
+window.addEventListener('scroll',()=>{toTop.classList.toggle('show',window.scrollY>600);});
+toTop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+</script>
+</body>
+</html>
