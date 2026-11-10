@@ -1,0 +1,161 @@
+// ============================================================
+// 批次摘要卡片
+// ============================================================
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: $radius-lg;
+  background: #fff;
+  border: 1px solid $color-border;
+  box-shadow: $shadow-sm;
+  cursor: pointer;
+  transition: box-shadow $transition-base, transform $transition-base, border-color $transition-base;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: $shadow-lg;
+    border-color: var(--mode);
+
+    .openLink { gap: 8px; color: var(--mode); }
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mode);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mode) 18%, transparent);
+}
+
+.name {
+  font-family: $font-mono;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: $color-text-primary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modeTag {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.time {
+  font-size: 12px;
+  color: $color-text-placeholder;
+  font-family: $font-mono;
+}
+
+// === 缩略图 ===
+.thumbs {
+  display: flex;
+  gap: 8px;
+}
+
+.thumb {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  background: #0b1020;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.thumbDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.thumbMore {
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: $radius-sm;
+  background: $color-bg-alt;
+  border: 1px dashed $color-border;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+// === 统计 ===
+.stats {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid $color-border-light;
+  border-bottom: 1px solid $color-border-light;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $color-text-regular;
+}
+
+.dotNg, .dotOk {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.dotNg { background: $color-danger; }
+.dotOk { background: $color-success; }
+
+.ng { color: $color-danger; }
+.ok { color: $color-success; }
+
+// === 底部 ===
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.avgScore {
+  font-size: 12px;
+  color: $color-text-placeholder;
+  font-family: $font-mono;
+}
+
+.openLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: $color-text-primary;
+  transition: gap 0.25s ease, color 0.25s ease;
+}

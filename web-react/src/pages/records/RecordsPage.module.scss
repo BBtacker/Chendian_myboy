@@ -1,0 +1,194 @@
+// ============================================================
+// BCDD 记录查询页 — 按批次浏览
+// ============================================================
+
+// 相似案例骨架屏闪光动画（预览 Modal 内联样式引用，需全局作用域）
+:global {
+  @keyframes bcddShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+
+  &.ready { opacity: 1; }
+}
+
+// === 页头 ===
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: $font-display;
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.subtitle {
+  font-size: 13.5px;
+  color: $color-text-secondary;
+  margin: 0;
+}
+
+// === 汇总统计 ===
+.statRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.statCard {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  box-shadow: $shadow-sm !important;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  text-align: center;
+
+  :global(.ant-card-body) {
+    padding: 20px 16px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+.statNum {
+  font-family: $font-display;
+  font-size: 32px;
+  font-weight: 800;
+  color: $color-primary;
+  line-height: 1;
+}
+
+.ng { color: $color-danger; }
+
+.statLabel {
+  font-size: 12.5px;
+  color: $color-text-secondary;
+}
+
+// === 筛选栏 ===
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.search {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+  border-radius: $radius-full !important;
+}
+
+// === 网格 ===
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 80px 0;
+  color: $color-text-secondary;
+}
+
+.emptyCard {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  padding: 48px 0;
+}
+
+// === 记录卡片 ===
+.recordCard {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  box-shadow: $shadow-sm !important;
+  overflow: hidden;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  :global(.ant-card-cover) { padding: 0; }
+  :global(.ant-card-body) { padding: 14px 16px; }
+  :global(.ant-card-actions) {
+    background: $color-bg-alt;
+    li { margin: 0; }
+    span { color: $color-text-secondary; font-size: 12.5px; }
+    span:hover { color: $color-primary; }
+  }
+}
+
+.recordImg {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #0f172a;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+.recordBadge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  margin: 0;
+  box-shadow: $shadow-sm;
+}
+
+.recordMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.recordId {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.recordTime {
+  font-size: 12px;
+  color: $color-text-tertiary;
+}
+
+.recordDesc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: $color-text-secondary;
+}
+
+// === 响应式 ===
+@media (max-width: $breakpoint-sm) {
+  .statRow { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .statNum { font-size: 24px; }
+  .grid { grid-template-columns: 1fr; }
+  .title { font-size: 22px; }
+  .search { max-width: none; }
+}

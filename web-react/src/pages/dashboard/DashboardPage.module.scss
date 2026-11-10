@@ -1,0 +1,339 @@
+// ============================================================
+// BCDD 数据大屏 — 冷钢精密风
+// ============================================================
+
+:global(:root) {
+  --c-primary: #1a56db;
+  --c-success: #059669;
+  --c-danger: #dc2626;
+  --c-info: #0891b2;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+// === 页头 ===
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.title {
+  font-family: $font-display;
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.subtitle {
+  font-size: 13.5px;
+  color: $color-text-secondary;
+  margin: 0;
+}
+
+.headRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: $color-success;
+}
+
+.liveDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: $color-success;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.updatedAt {
+  font-size: 12px;
+  font-family: $font-mono;
+  color: $color-text-tertiary;
+}
+
+.refreshBtn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-full;
+  border: 1px solid $color-border;
+  background: $color-white;
+  color: $color-text-regular;
+  cursor: pointer;
+  transition: all $transition-base;
+
+  &:hover {
+    color: $color-primary;
+    border-color: $color-primary-light;
+    box-shadow: $shadow-sm;
+  }
+}
+
+// === 统计卡片 ===
+.statRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.statCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: $color-white;
+  border-radius: $radius-lg;
+  border: 1px solid $color-border;
+  box-shadow: $shadow-sm;
+  padding: 20px;
+  transition: box-shadow $transition-base, transform $transition-base;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  &:hover {
+    box-shadow: $shadow-md;
+    transform: translateY(-2px);
+  }
+}
+
+.statIcon {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  border-radius: $radius-md;
+  background: $color-bg-alt;
+}
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.statNum {
+  font-family: $font-display;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.statUnit {
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: 3px;
+  opacity: 0.75;
+}
+
+.statLabel {
+  font-size: 12.5px;
+  color: $color-text-secondary;
+}
+
+// === 图表区 ===
+.mainGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.chartCard {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  box-shadow: $shadow-sm !important;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  :global(.ant-card-body) {
+    padding: 18px 20px;
+  }
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: $color-text-primary;
+  margin-bottom: 12px;
+}
+
+.cardTitleIcon {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  border-radius: $radius-sm;
+  color: $color-primary;
+  background: $color-primary-bg;
+}
+
+.cardSub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: $color-text-tertiary;
+  margin-left: auto;
+}
+
+.liveBadge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: $color-danger;
+
+  .liveDot { background: $color-danger; }
+}
+
+.chartEmpty {
+  height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+// === 实时检测滚动 ===
+.liveViewport {
+  height: 280px;
+  overflow: hidden;
+  position: relative;
+}
+
+.liveTrack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// 数据足够时才向上无缝滚动；否则静止展示（避免把唯一一份列表滚出可视区）
+.scrolling {
+  animation: scrollUp linear infinite;
+}
+
+@keyframes scrollUp {
+  to { transform: translateY(-50%); }
+}
+
+.liveItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background $transition-base, border-color $transition-base;
+
+  &:hover {
+    background: $color-bg-hover;
+    border-color: $color-border;
+  }
+}
+
+.liveImg {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  background: $color-bg-alt;
+}
+
+.liveBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.liveTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.liveId {
+  font-family: $font-mono;
+  font-size: 12px;
+  font-weight: 600;
+  color: $color-text-secondary;
+}
+
+.liveTag {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.liveMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: $color-text-regular;
+}
+
+.liveConf {
+  font-family: $font-mono;
+  font-weight: 600;
+  color: $color-primary;
+}
+
+.liveTime {
+  font-size: 11px;
+  color: $color-text-tertiary;
+}
+
+// === 加载态 ===
+.loading {
+  padding: 40px 0;
+}
+
+// === 响应式 ===
+@media (max-width: $breakpoint-md) {
+  .statRow { grid-template-columns: repeat(2, 1fr); }
+  .mainGrid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: $breakpoint-sm) {
+  .statRow { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .statNum { font-size: 22px; }
+  .statIcon { width: 40px; height: 40px; font-size: 18px; }
+  .title { font-size: 22px; }
+}

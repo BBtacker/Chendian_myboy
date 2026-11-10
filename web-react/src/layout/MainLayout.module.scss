@@ -1,0 +1,69 @@
+// ============================================================
+// BCDD 主布局 — 网格背景 · 动态过渡
+// ============================================================
+
+.layout {
+  min-height: 100vh;
+  background: $color-bg;
+  position: relative;
+
+  // 全局网格背景
+  &::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgba(15, 23, 42, 0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.015) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 60% 50% at 50% 40%, black 20%, transparent 70%);
+  }
+}
+
+.mainArea {
+  transition: margin-left $transition-base;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+// 内容行：页面内容 + 停靠的智能助手面板（侧边栏右侧内嵌）
+.contentRow {
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+
+  // 停靠面板占位时页面内容自动收窄
+  > .content {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.content {
+  padding: 24px;
+  min-height: calc(100vh - #{$header-height});
+  background: transparent;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 11, 23, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 90;
+  animation: fadeInScale 0.2s ease both;
+}
+
+// === 响应式 ===
+@media (max-width: $breakpoint-sm) {
+  .mainArea {
+    margin-left: 0 !important;
+  }
+
+  .content {
+    padding: 16px;
+  }
+}

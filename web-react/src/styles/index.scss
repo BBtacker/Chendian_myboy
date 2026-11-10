@@ -1,0 +1,217 @@
+// ============================================================
+// BCDD — 全局样式
+// 精密实验室 · 白色主调 · 动态微交互
+// ============================================================
+@use './variables.scss' as *;
+
+// === Reset ===
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: $font-body;
+  font-size: $font-size-base;
+  font-weight: 400;
+  color: $color-text-primary;
+  background-color: $color-bg;
+  line-height: 1.6;
+  min-height: 100vh;
+  letter-spacing: -0.01em;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+// === 链接 ===
+a {
+  color: $color-primary;
+  text-decoration: none;
+  transition: color $transition-fast;
+
+  &:hover {
+    color: $color-primary-light;
+  }
+}
+
+// === 滚动条 ===
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: $color-text-disabled;
+  border-radius: $radius-full;
+
+  &:hover {
+    background: $color-text-secondary;
+  }
+}
+
+// === 选中文字 ===
+::selection {
+  background: rgba(26, 86, 219, 0.15);
+  color: $color-text-primary;
+}
+
+// === 骨架屏 ===
+@keyframes skeleton-loading {
+  0%   { background-position: -200px 0; }
+  100% { background-position: calc(200px + 100%) 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    $color-border-light 25%,
+    $color-bg-hover 37%,
+    $color-border-light 63%
+  );
+  background-size: 200px 100%;
+  animation: skeleton-loading 1.5s ease infinite;
+  border-radius: $radius-sm;
+}
+
+// === 页面入场动画 ===
+.page-enter {
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+// === 卡片入场动画（用于列表页） ===
+.card-stagger {
+  opacity: 0;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s) forwards;
+}
+
+// === 全局 Ant Design 微调 ===
+.ant-card {
+  border-radius: $radius-lg !important;
+  transition: box-shadow $transition-base, transform $transition-base;
+
+  &:hover {
+    box-shadow: $shadow-md;
+  }
+}
+
+.ant-table-wrapper {
+  .ant-table-thead > tr > th {
+    background: $color-bg-alt !important;
+    font-weight: 600 !important;
+    font-size: $font-size-sm !important;
+    color: $color-text-secondary !important;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .ant-table-tbody > tr > td {
+    border-bottom-color: $color-border-light !important;
+  }
+
+  .ant-table-tbody > tr {
+    transition: background $transition-fast;
+
+    &:hover > td {
+      background: $color-bg-hover !important;
+    }
+  }
+}
+
+.ant-tag {
+  border-radius: $radius-xs !important;
+  font-weight: 500;
+}
+
+.ant-btn {
+  border-radius: $radius-md !important;
+  font-weight: 500;
+  transition: all $transition-base;
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.ant-btn-primary {
+  box-shadow: 0 2px 8px rgba(26, 86, 219, 0.2);
+
+  &:hover {
+    box-shadow: 0 4px 16px rgba(26, 86, 219, 0.3);
+  }
+}
+
+.ant-input,
+.ant-input-password,
+.ant-select-selector,
+.ant-picker {
+  border-radius: $radius-md !important;
+  transition: all $transition-base;
+
+  &:hover {
+    border-color: $color-primary-light !important;
+  }
+
+  &:focus,
+  &.ant-input-focused,
+  &.ant-select-focused .ant-select-selector {
+    border-color: $color-primary !important;
+    box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.08) !important;
+  }
+}
+
+.ant-modal-content {
+  border-radius: $radius-xl !important;
+  overflow: hidden;
+}
+
+.ant-popconfirm .ant-popover-inner {
+  border-radius: $radius-lg !important;
+}
+
+.ant-message .ant-message-notice-content {
+  border-radius: $radius-md !important;
+  box-shadow: $shadow-lg !important;
+}
+
+.ant-breadcrumb {
+  font-size: $font-size-sm;
+}
+
+.ant-tabs-tab {
+  font-weight: 500 !important;
+  transition: color $transition-fast;
+
+  &.ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: $color-primary !important;
+  }
+}
+
+.ant-tabs-ink-bar {
+  background: $color-primary !important;
+  height: 2px !important;
+  border-radius: 1px;
+}
+
+// === 空状态 ===
+.ant-empty {
+  .ant-empty-description {
+    color: $color-text-placeholder;
+    font-size: $font-size-sm;
+  }
+}

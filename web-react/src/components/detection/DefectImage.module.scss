@@ -1,0 +1,89 @@
+// ============================================================
+// 缺陷定位图 — 画圈标记异常区域
+// ============================================================
+
+.frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: $radius-md;
+  background: #0b1020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+
+  &.loaded {
+    opacity: 1;
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.circle {
+  fill: rgba(220, 38, 38, 0.06);
+  stroke: #ef4444;
+  stroke-width: 2.5px;
+  transform-box: fill-box;
+  transform-origin: center;
+
+  &.pulse {
+    animation: defectPulse 1.8s ease-in-out infinite;
+  }
+}
+
+.dot {
+  fill: #ef4444;
+  stroke: #ffffff;
+  stroke-width: 0.6;
+}
+
+@keyframes defectPulse {
+  0%, 100% {
+    stroke-opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    stroke-opacity: 0.45;
+    transform: scale(1.06);
+  }
+}
+
+// === 角标 ===
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: $radius-full;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  backdrop-filter: blur(6px);
+  box-shadow: $shadow-sm;
+}
+
+.badgeDefect {
+  background: rgba(220, 38, 38, 0.88);
+}
+
+.badgeOk {
+  background: rgba(5, 150, 105, 0.88);
+}

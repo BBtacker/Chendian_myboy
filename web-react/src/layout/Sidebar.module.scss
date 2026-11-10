@@ -1,0 +1,266 @@
+// ============================================================
+// BCDD 侧边栏 — 深色精密 · 金属质感
+// ============================================================
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: $sidebar-width;
+  background: $color-sidebar-bg;
+  border-right: 1px solid $color-sidebar-border;
+  transition: width $transition-base;
+  overflow: hidden;
+  user-select: none;
+
+  &.collapsed {
+    width: $sidebar-collapsed-width;
+  }
+}
+
+// 顶部光效
+.topGlow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.4), transparent);
+  opacity: 0.6;
+}
+
+// === Logo ===
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 18px;
+  cursor: pointer;
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  }
+}
+
+.logoIcon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(59, 130, 246, 0.3));
+  transition: filter $transition-base;
+
+  .logo:hover & {
+    filter: drop-shadow(0 4px 16px rgba(59, 130, 246, 0.5));
+  }
+}
+
+.logoText {
+  font-family: $font-display;
+  font-size: 20px;
+  font-weight: 800;
+  color: $color-text-inverse;
+  letter-spacing: 3px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.logoDot {
+  color: $color-sidebar-active;
+  margin-left: -1px;
+}
+
+// === 菜单 ===
+.menu {
+  flex: 1;
+  padding: 12px 8px;
+  background: transparent !important;
+  border-right: none !important;
+
+  :global {
+    .ant-menu-item {
+      margin: 2px 0 !important;
+      border-radius: $radius-md !important;
+      color: $color-sidebar-text !important;
+      font-weight: 500;
+      font-size: 13.5px;
+      height: 42px;
+      line-height: 42px;
+      padding-inline: 12px !important;
+      transition: all 0.2s ease;
+      position: relative;
+
+      .ant-menu-title-content {
+        margin-left: 8px;
+      }
+
+      &:hover {
+        color: $color-text-inverse !important;
+        background: $color-sidebar-hover !important;
+      }
+    }
+
+    .ant-menu-item-selected {
+      background: $color-sidebar-active-bg !important;
+      color: $color-sidebar-active !important;
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 10px;
+        bottom: 10px;
+        width: 3px;
+        background: $color-sidebar-active;
+        border-radius: 0 3px 3px 0;
+        animation: slideInLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+    }
+
+    .ant-menu-inline-collapsed {
+      .ant-menu-item {
+        padding-inline: calc(50% - 18px) !important;
+      }
+    }
+  }
+}
+
+// === 智能助手停靠入口（位于系统设置菜单下方） ===
+.agentEntry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 8px;
+  padding: 0 12px;
+  height: 42px;
+  border: 1px dashed rgba(59, 130, 246, 0.35);
+  border-radius: $radius-md;
+  background: rgba(59, 130, 246, 0.06);
+  color: $color-sidebar-text;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: all 0.2s ease;
+
+  &:hover {
+    color: $color-text-inverse;
+    background: rgba(59, 130, 246, 0.14);
+    border-color: rgba(59, 130, 246, 0.6);
+  }
+
+  &.agentEntryActive {
+    color: $color-sidebar-active;
+    background: $color-sidebar-active-bg;
+    border-style: solid;
+    border-color: rgba(59, 130, 246, 0.5);
+  }
+}
+
+.agentEntryIcon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.agentEntryText {
+  flex: 1;
+  text-align: left;
+}
+
+.agentEntryDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: $color-sidebar-active;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.8);
+  animation: entryBreathe 1.8s ease-in-out infinite;
+}
+
+@keyframes entryBreathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+// === 入口右键菜单（切回悬浮窗模式） ===
+.entryMenu {
+  position: fixed;
+  z-index: 1300;
+  min-width: 150px;
+  padding: 6px;
+  border-radius: 10px;
+  background: $color-sidebar-bg;
+  border: 1px solid $color-sidebar-border;
+  box-shadow: $shadow-2xl;
+  animation: menuFadeIn 0.14s ease-out;
+}
+
+.entryMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: $color-sidebar-text;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: $color-sidebar-hover;
+    color: $color-text-inverse;
+  }
+}
+
+@keyframes menuFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+// === 底部 ===
+.footer {
+  padding: 12px;
+  border-top: 1px solid $color-sidebar-border;
+}
+
+.collapseBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: $radius-md;
+  background: transparent;
+  color: $color-sidebar-text;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all $transition-fast;
+
+  &:hover {
+    background: $color-sidebar-hover;
+    color: $color-text-inverse;
+  }
+}
+
+// === 响应式 ===
+@media (max-width: $breakpoint-sm) {
+  .sidebar {
+    transform: translateX(-100%);
+    width: $sidebar-width;
+    box-shadow: $shadow-2xl;
+    transition: transform $transition-base;
+  }
+}

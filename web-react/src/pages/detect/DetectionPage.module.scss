@@ -1,0 +1,420 @@
+// ============================================================
+// BCDD 缺陷检测页 — 双模式 + 逐张跑权重
+// ============================================================
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+
+  &.ready { opacity: 1; }
+}
+
+// === 页头 ===
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: $font-display;
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.subtitle {
+  font-size: 13.5px;
+  color: $color-text-secondary;
+  margin: 0;
+}
+
+// === 模式选择 ===
+.modeRow {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.modeCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: $radius-lg;
+  background: #fff;
+  border: 1.5px solid $color-border;
+  cursor: pointer;
+  transition: all $transition-base;
+  overflow: hidden;
+
+  &:hover {
+    border-color: var(--mode);
+    box-shadow: $shadow-md;
+  }
+
+  &.modeActive {
+    border-color: var(--mode);
+    background: linear-gradient(135deg, #fff, var(--modeSoft));
+    box-shadow: 0 0 0 3px var(--modeSoft), $shadow-md;
+
+    .modeCheck {
+      background: var(--mode);
+      color: #fff;
+    }
+  }
+}
+
+.modeIndex {
+  font-family: $font-mono;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mode);
+  flex-shrink: 0;
+}
+
+.modeInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modeTitle {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: $color-text-primary;
+}
+
+.modeDesc {
+  font-size: 12px;
+  color: $color-text-secondary;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modeCheck {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: $radius-full;
+  background: $color-bg-alt;
+  color: $color-text-placeholder;
+  transition: all $transition-base;
+}
+
+// === 输入区 ===
+.inputGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.card {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  box-shadow: $shadow-sm !important;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  :global(.ant-card-head) {
+    border-bottom: 1px solid $color-border-light !important;
+    min-height: 48px;
+    padding: 0 20px;
+  }
+  :global(.ant-card-head-title) {
+    padding: 12px 0;
+    font-size: $font-size-md;
+    font-weight: 600;
+  }
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: $font-display;
+  font-size: $font-size-md;
+  font-weight: 600;
+}
+
+// --- 示例图片 ---
+.sampleBox {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+}
+
+.sampleText {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: $color-text-regular;
+  margin: 0;
+}
+
+.sampleControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sampleLabel {
+  font-size: 13px;
+  color: $color-text-secondary;
+  font-weight: 500;
+}
+
+.sampleBtn {
+  height: 48px !important;
+  border-radius: $radius-lg !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  border: none !important;
+  margin-top: auto;
+  box-shadow: $shadow-md !important;
+}
+
+.sampleHint {
+  font-size: 11.5px;
+  color: $color-text-placeholder;
+  text-align: center;
+  margin: 0;
+}
+
+// === 结果区 ===
+.resultCard {
+  border-radius: $radius-lg !important;
+  border: 1px solid $color-border !important;
+  box-shadow: $shadow-sm !important;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  :global(.ant-card-head) {
+    border-bottom: 1px solid $color-border-light !important;
+    padding: 0 20px;
+  }
+}
+
+.runningBadge {
+  margin-left: 12px;
+  font-size: $font-size-xs;
+  font-weight: 500;
+  color: $color-primary;
+  padding: 2px 10px;
+  background: $color-primary-bg;
+  border-radius: $radius-full;
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.summary {
+  margin-bottom: 18px;
+  border-radius: $radius-md !important;
+}
+
+.ngText { color: $color-danger; }
+.okText { color: $color-success; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// 可点击选中（用于 Agent 追问）
+.cellSelectable {
+  cursor: pointer;
+  border-radius: $radius-md;
+  padding: 4px;
+  margin: -4px;
+  transition: background $transition-base, box-shadow $transition-base;
+
+  &:hover {
+    background: $color-bg-selected;
+    box-shadow: $shadow-glow-sm;
+  }
+}
+
+.cellSelected {
+  background: $color-bg-selected;
+  box-shadow: 0 0 0 2px $color-primary, $shadow-glow-sm;
+}
+
+.selectWrap {
+  position: relative;
+  border-radius: $radius-md;
+  overflow: hidden;
+}
+
+.selectMark {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: $radius-full;
+  background: $color-primary;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: $shadow-md;
+  animation: breathe 2s ease-in-out infinite;
+}
+
+// 智能助手绑定提示条
+.bindBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: $radius-md;
+  background: $color-primary-bg;
+  border: 1px solid rgba(26, 86, 219, 0.12);
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  .bindIcon {
+    width: 34px;
+    height: 34px;
+    border-radius: $radius-sm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: linear-gradient(135deg, $color-primary, $color-primary-light);
+    box-shadow: $shadow-glow-sm;
+    flex-shrink: 0;
+  }
+
+  .bindText {
+    flex: 1;
+    font-size: 13px;
+    color: $color-text-secondary;
+
+    strong {
+      color: $color-primary;
+      font-weight: 600;
+    }
+  }
+}
+
+.cellInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cellTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cellTag {
+  margin: 0;
+  font-weight: 600;
+}
+
+.cellScore {
+  font-family: $font-mono;
+  font-size: 11.5px;
+  color: $color-text-secondary;
+}
+
+.cellArea {
+  font-size: 11.5px;
+  color: $color-text-placeholder;
+}
+
+// --- 待检测 / 检测中槽位 ---
+.slot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: $radius-md;
+  overflow: hidden;
+  background: $color-bg-alt;
+  border: 1px dashed $color-border;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slotImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0.7;
+}
+
+.slotPlaceholder {
+  font-size: 30px;
+  color: $color-text-disabled;
+}
+
+.slotActive {
+  border-color: $color-primary;
+  border-style: solid;
+  box-shadow: $shadow-glow-sm;
+}
+
+.slotQueued { opacity: 0.7; }
+
+.slotScan {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 16, 32, 0.28);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 10px;
+}
+
+.slotScanLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(26, 86, 219, 0.7), transparent);
+  box-shadow: 0 0 12px rgba(26, 86, 219, 0.5);
+  animation: scanLine 1.8s ease-in-out infinite;
+}
+
+.slotScanText {
+  position: relative;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.slotQueueText {
+  position: absolute;
+  bottom: 8px;
+  font-size: 11px;
+  color: $color-text-placeholder;
+}
+
+// === 响应式 ===
+@media (max-width: $breakpoint-sm) {
+  .modeRow { grid-template-columns: 1fr; }
+  .inputGrid { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .title { font-size: 22px; }
+}

@@ -1,0 +1,36 @@
+// ============================================================
+// Agent 悬浮窗 — DeepSeek 深色主题设计令牌（need.md）
+// 仅作用于智能体悬浮窗，不影响全站亮色主题
+// ============================================================
+
+// 背景
+$ag-bg: #171717;      // 主背景
+$ag-bg-2: #1f1f1f;    // 侧边栏/卡片
+$ag-bg-3: #2a2a2a;    // 悬浮/激活
+$ag-hover: #252525;   // 行 hover
+$ag-active: #2a2a2a;  // 选中态
+
+// 边框
+$ag-border: #333;
+$ag-border-2: #3a3a3a;
+$ag-border-weak: #2a2a2a;
+
+// 文本
+$ag-text: #fff;       // 主
+$ag-text-2: #e0e0e0;  // 正文
+$ag-text-3: #bbb;     // 次级
+$ag-muted: #888;      // 弱
+$ag-faint: #555;      // 占位/提示
+
+// 强调
+$ag-accent: #6b8aff;
+$ag-accent-hover: #5a7aee;
+$ag-accent-bg: rgba(107, 138, 255, 0.14);
+$ag-success: #4ade80;
+$ag-danger: #f87171;
+
+// 圆角 / 阴影 / 过渡
+$ag-radius-lg: 16px;
+$ag-radius-md: 8px;
+$ag-radius-sm: 6px;
+$ag-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);

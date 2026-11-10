@@ -1,0 +1,266 @@
+.page {
+  max-width: 1080px;
+  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+// === 页头 ===
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: $spacing-lg;
+}
+
+// === 运行状态条 ===
+.statusBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xl $spacing-2xl;
+  background: $color-white;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: $spacing-md $spacing-lg;
+  box-shadow: $shadow-sm;
+  margin-bottom: $spacing-lg;
+
+  .statusItem {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+  }
+
+  .statusLabel {
+    color: $color-text-tertiary;
+    font-size: $font-size-sm;
+  }
+
+  .modeTag {
+    font-family: $font-mono;
+    font-weight: 600;
+    margin-inline-end: 0;
+    padding: 2px 10px;
+    border: none;
+    background: $color-primary-bg;
+    color: $color-primary;
+  }
+}
+
+// === 区块 ===
+.section {
+  margin-bottom: $spacing-2xl;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-sm;
+  font-size: $font-size-lg;
+  font-weight: 600;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+
+  .sectionHint {
+    font-size: $font-size-sm;
+    font-weight: 400;
+    margin-left: $spacing-xs;
+  }
+}
+
+// === 模式卡片 ===
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: $spacing-lg;
+}
+
+.modeCard {
+  position: relative;
+  background: $color-white;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  cursor: pointer;
+  box-shadow: $shadow-sm;
+  transition: border-color $transition-base, box-shadow $transition-base, transform $transition-base;
+  animation: fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: $shadow-md;
+    border-color: $color-primary-light;
+  }
+}
+
+.modeActive {
+  border-color: $color-primary;
+  box-shadow: $shadow-md, $shadow-glow;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: $radius-lg;
+    background: linear-gradient(120deg, rgba(26, 86, 219, 0.06), transparent 60%);
+    pointer-events: none;
+  }
+}
+
+.ribbon {
+  position: absolute;
+  top: 12px;
+  right: -6px;
+  padding: 3px 12px;
+  font-size: $font-size-xs;
+  color: #fff;
+  background: linear-gradient(135deg, $color-primary, $color-primary-light);
+  border-radius: $radius-full;
+  box-shadow: $shadow-glow-sm;
+}
+
+.modeName {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  font-weight: 700;
+  font-size: $font-size-xl;
+  color: $color-text-primary;
+  margin-bottom: $spacing-sm;
+
+  .modeIndex {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: $color-primary-bg;
+    color: $color-primary;
+    font-family: $font-mono;
+    font-size: $font-size-lg;
+  }
+}
+
+.modeDesc {
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: 1.7;
+  margin-bottom: $spacing-md;
+  min-height: 44px;
+}
+
+.modePlugins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-md;
+
+  .pluginTag {
+    font-family: $font-mono;
+    font-size: $font-size-xs;
+    margin-inline-end: 0;
+  }
+}
+
+// === 插件表格 ===
+.tableCard {
+  background: $color-white;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-sm;
+  overflow: hidden;
+}
+
+// === LLM 配置卡片 ===
+.llmCard {
+  background: $color-white;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-sm;
+
+  :global(.ant-card-body) {
+    padding-top: $spacing-md;
+  }
+}
+
+.pluginIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: $color-primary-bg;
+  color: $color-primary;
+}
+
+// === 定时任务 ===
+.cronTag {
+  font-family: $font-mono;
+  font-weight: 600;
+  margin-inline-end: 0;
+}
+
+.toolTag {
+  font-family: $font-mono;
+  font-size: $font-size-xs;
+  margin-inline-end: 0;
+}
+
+// 运行历史抽屉中的单条运行卡片
+.runCard {
+  background: $color-white;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  padding: $spacing-md $spacing-lg;
+  box-shadow: $shadow-sm;
+}
+
+.runHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-sm;
+}
+
+// 运行结果 Markdown 渲染区（简洁排版，与工业白主调一致）
+.runResult {
+  font-size: $font-size-sm;
+  line-height: 1.75;
+  color: $color-text-primary;
+
+  :global {
+    h1, h2, h3 { margin: 10px 0 6px; font-size: 15px; }
+    h1 { font-size: 16px; }
+    p { margin: 6px 0; }
+    ul, ol { margin: 6px 0; padding-left: 20px; }
+    table { border-collapse: collapse; margin: 8px 0; width: 100%; }
+    th, td { border: 1px solid $color-border; padding: 4px 10px; text-align: left; font-size: 13px; }
+    code { background: #f5f6f8; padding: 1px 5px; border-radius: 4px; font-family: $font-mono; font-size: 12px; }
+    pre { background: #f5f6f8; padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+    blockquote { border-left: 3px solid $color-border; margin: 8px 0; padding-left: 12px; color: $color-text-tertiary; }
+  }
+}
+
+// === 脚注 ===
+.footnote {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+
+  .footnoteLink {
+    margin-left: $spacing-xs;
+    color: $color-primary;
+    cursor: pointer;
+  }
+}
+
+@media (max-width: $breakpoint-md) {
+  .modeGrid {
+    grid-template-columns: 1fr;
+  }
+}
