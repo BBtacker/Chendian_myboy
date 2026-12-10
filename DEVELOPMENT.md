@@ -331,7 +331,7 @@ request.post('/login', { username, password })
 
 // 面容分析请求（120秒超时）
 import { faceAnalysisRequest } from '@/utils/request'
-faceAnalysisRequest.post('/doubao/analyzeFace', formData)
+faceAnalysisRequest.post('/deepseek/analyzeFace', formData)
 ```
 
 ### 6.2 Vite 代理
@@ -365,7 +365,7 @@ proxy: {
 
 | 接口 | 方法 | 说明 |
 |------|------|------|
-| `/doubao/analyzeFace` | POST | 上传图片 + 异步诊断（网关轮询等待结果，最多90秒） |
+| `/deepseek/analyzeFace` | POST | 上传图片 + 异步诊断（网关轮询等待结果，最多90秒） |
 
 ### 7.3 检测记录
 

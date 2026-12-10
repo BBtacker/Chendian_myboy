@@ -222,7 +222,8 @@ func (l *UpdateDiagnosisResultLogic) UpdateDiagnosisResult(req *diagnosispb.Upda
 	}
 
 	updates := map[string]interface{}{
-		"version": result.Version + 1,
+		"version":        result.Version + 1,
+		"is_gland_face":  req.IsGlandFace,
 	}
 	if req.Level != "" {
 		updates["level"] = req.Level
@@ -240,8 +241,9 @@ func (l *UpdateDiagnosisResultLogic) UpdateDiagnosisResult(req *diagnosispb.Upda
 		l.svcCtx.DB.Model(&model.DiagnosisResult{}).
 			Where("id = ?", req.ResultId).
 			Updates(map[string]interface{}{
-				"level":                   req.Level,
+				"level":                     req.Level,
 				"visualization_description": req.VisualizationDescription,
+				"is_gland_face":             req.IsGlandFace,
 			})
 	}
 
@@ -266,14 +268,23 @@ func NewGetStatisticsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Get
 func (l *GetStatisticsLogic) GetStatistics(req *diagnosispb.StatisticsReq) (*diagnosispb.StatisticsResp, error) {
 	query := l.svcCtx.DB.Model(&model.DiagnosisResult{}).Where("user_id = ?", req.UserId)
 
+	var (
+		startT, endT time.Time
+		hasStart     bool
+		hasEnd       bool
+	)
 	if req.StartDate != "" {
 		if t, err := time.Parse("2006-01-02", req.StartDate); err == nil {
+			startT = t
+			hasStart = true
 			query = query.Where("test_time >= ?", t)
 		}
 	}
 	if req.EndDate != "" {
 		if t, err := time.Parse("2006-01-02", req.EndDate); err == nil {
-			query = query.Where("test_time <= ?", t.Add(24*time.Hour))
+			endT = t.Add(24 * time.Hour)
+			hasEnd = true
+			query = query.Where("test_time <= ?", endT)
 		}
 	}
 
@@ -282,15 +293,33 @@ func (l *GetStatisticsLogic) GetStatistics(req *diagnosispb.StatisticsReq) (*dia
 	query.Count(&totalTests)
 	query.Where("is_gland_face = ?", true).Count(&glandFaceCount)
 
-	// 趋势数据
+	// 趋势数据（按天聚合，含腺体面容/等级细分，供趋势图与每日详细统计共用）
 	type TrendItem struct {
-		Date  string `json:"date"`
-		Count int64  `json:"count"`
+		Date         string `json:"date"`
+		Total        int64  `json:"total"`
+		GlandFace    int64  `json:"glandFace"`
+		NonGlandFace int64  `json:"nonGlandFace"`
+		Light        int64  `json:"light"`
+		Moderate     int64  `json:"moderate"`
+		Severe       int64  `json:"severe"`
+	}
+	trendQuery := l.svcCtx.DB.Model(&model.DiagnosisResult{}).
+		Where("user_id = ?", req.UserId)
+	if hasStart {
+		trendQuery = trendQuery.Where("test_time >= ?", startT)
+	}
+	if hasEnd {
+		trendQuery = trendQuery.Where("test_time <= ?", endT)
 	}
 	var trendData []TrendItem
-	l.svcCtx.DB.Model(&model.DiagnosisResult{}).
-		Select("DATE(test_time) as date, COUNT(*) as count").
-		Where("user_id = ?", req.UserId).
+	trendQuery.
+		Select(`DATE(test_time) as date,
+			COUNT(*) as total,
+			SUM(CASE WHEN is_gland_face = 1 THEN 1 ELSE 0 END) as gland_face,
+			SUM(CASE WHEN is_gland_face = 0 THEN 1 ELSE 0 END) as non_gland_face,
+			SUM(CASE WHEN level = '轻度' THEN 1 ELSE 0 END) as light,
+			SUM(CASE WHEN level = '中度' THEN 1 ELSE 0 END) as moderate,
+			SUM(CASE WHEN level = '重度' THEN 1 ELSE 0 END) as severe`).
 		Group("DATE(test_time)").
 		Order("date DESC").
 		Limit(30).

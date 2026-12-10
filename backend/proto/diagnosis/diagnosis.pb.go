@@ -835,6 +835,7 @@ type UpdateResultReq struct {
 	UserId                   int64                  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Level                    string                 `protobuf:"bytes,3,opt,name=level,proto3" json:"level,omitempty"`
 	VisualizationDescription string                 `protobuf:"bytes,4,opt,name=visualization_description,json=visualizationDescription,proto3" json:"visualization_description,omitempty"`
+	IsGlandFace              bool                   `protobuf:"varint,5,opt,name=is_gland_face,json=isGlandFace,proto3" json:"is_gland_face,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -895,6 +896,13 @@ func (x *UpdateResultReq) GetVisualizationDescription() string {
 		return x.VisualizationDescription
 	}
 	return ""
+}
+
+func (x *UpdateResultReq) GetIsGlandFace() bool {
+	if x != nil {
+		return x.IsGlandFace
+	}
+	return false
 }
 
 type UpdateResultResp struct {
@@ -1306,12 +1314,13 @@ const file_proto_diagnosis_diagnosis_proto_rawDesc = "" +
 	"\x0fBatchDeleteResp\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x03R\x04code\x12\x10\n" +
 	"\x03msg\x18\x02 \x01(\tR\x03msg\x12#\n" +
-	"\rdeleted_count\x18\x03 \x01(\x05R\fdeletedCount\"\x9a\x01\n" +
+	"\rdeleted_count\x18\x03 \x01(\x05R\fdeletedCount\"\xbe\x01\n" +
 	"\x0fUpdateResultReq\x12\x1b\n" +
 	"\tresult_id\x18\x01 \x01(\x03R\bresultId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x14\n" +
 	"\x05level\x18\x03 \x01(\tR\x05level\x12;\n" +
-	"\x19visualization_description\x18\x04 \x01(\tR\x18visualizationDescription\"8\n" +
+	"\x19visualization_description\x18\x04 \x01(\tR\x18visualizationDescription\x12\"\n" +
+	"\ris_gland_face\x18\x05 \x01(\bR\visGlandFace\"8\n" +
 	"\x10UpdateResultResp\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x03R\x04code\x12\x10\n" +
 	"\x03msg\x18\x02 \x01(\tR\x03msg\"b\n" +

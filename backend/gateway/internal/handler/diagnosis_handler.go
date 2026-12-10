@@ -252,9 +252,10 @@ func UpdateResultHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 		userID := middleware.GetUserID(r)
 
 		var req struct {
-			ID                      int64  `json:"id"`
-			Level                   string `json:"level"`
-			VisualizationDescription string `json:"visualizationDescription"`
+			ID                       int64   `json:"id"`
+			Level                    string  `json:"level"`
+			VisualizationDescription string  `json:"visualizationDescription"`
+			IsGlandFace              *bool   `json:"isGlandFace"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			httpx.OkJsonCtx(r.Context(), w, pkg.Error("参数解析失败"))
@@ -265,10 +266,11 @@ func UpdateResultHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 		defer cancel()
 
 		resp, err := ctx.DiagnosisClient.UpdateDiagnosisResult(rpcCtx, &diagnosispb.UpdateResultReq{
-			ResultId:                req.ID,
-			UserId: int64(userID),
-			Level:                   req.Level,
+			ResultId:                 req.ID,
+			UserId:                   int64(userID),
+			Level:                    req.Level,
 			VisualizationDescription: req.VisualizationDescription,
+			IsGlandFace:              req.IsGlandFace != nil && *req.IsGlandFace,
 		})
 		if err != nil {
 			httpx.OkJsonCtx(r.Context(), w, pkg.Error("更新失败"))
@@ -420,10 +422,34 @@ func StatisticsOverviewHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// StatisticsDetailHandler 统计详情
+// StatisticsDetailHandler 统计详情（每日详细统计）
 func StatisticsDetailHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 复用overview逻辑
-		StatisticsOverviewHandler(ctx)(w, r)
+		userID := middleware.GetUserID(r)
+
+		rpcCtx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+
+		req := &diagnosispb.StatisticsReq{
+			UserId: int64(userID),
+		}
+		if sd := r.URL.Query().Get("startDate"); sd != "" {
+			req.StartDate = sd
+		}
+		if ed := r.URL.Query().Get("endDate"); ed != "" {
+			req.EndDate = ed
+		}
+
+		resp, err := ctx.DiagnosisClient.GetStatistics(rpcCtx, req)
+		if err != nil {
+			httpx.OkJsonCtx(r.Context(), w, pkg.Error("获取统计详情失败"))
+			return
+		}
+
+		// 详情接口返回按天聚合的数组，供前端「每日详细统计」表格渲染
+		var trendData []interface{}
+		json.Unmarshal([]byte(resp.TrendData), &trendData)
+
+		httpx.OkJsonCtx(r.Context(), w, pkg.Success(trendData))
 	}
 }
