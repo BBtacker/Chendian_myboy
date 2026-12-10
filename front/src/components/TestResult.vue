@@ -115,10 +115,10 @@
         <el-table-column label="检测图片" min-width="110" align="center">
           <template #default="scope">
             <el-image
-              :src="getImageUrl(scope.row.imagePath)"
+              :src="getImageUrl(scope.row)"
               fit="cover"
               class="record-img"
-              :preview-src-list="[getImageUrl(scope.row.imagePath)]"
+              :preview-src-list="getPreviewList(scope.row)"
               preview-teleported
             >
               <template #error>
@@ -333,10 +333,21 @@ export default {
       return 'info'
     }
 
-    const getImageUrl = (path) => {
-      if (!path) return ''
-      if (path.startsWith('http')) return path
-      return 'https://java-web-ai388.oss-cn-beijing.aliyuncs.com/' + path
+    const getImageUrl = (row) => {
+      if (!row) return ''
+      const url = row.imageUrl || row.imagePath || ''
+      if (!url) return ''
+      if (url.startsWith('http')) return url
+      // 兜底：相对路径走网关静态服务
+      return 'http://localhost:8080/uploads/' + url
+    }
+
+    const getPreviewList = (row) => {
+      if (!row) return []
+      const urls = (row.imageUrls && row.imageUrls.length ? row.imageUrls : []).filter(Boolean)
+      if (urls.length) return urls
+      const one = getImageUrl(row)
+      return one ? [one] : []
     }
 
     const openEditDialog = (row) => {
@@ -374,7 +385,7 @@ export default {
 
     onMounted(() => { getResultList() })
 
-    return { resultList, loading, downloading, downloadingPDF, currentPage, pageSize, total, filterForm, selectedResults, editDialogVisible, editFormRef, submitting, editForm, editRules, getResultList, handleSelectionChange, deleteSelectedResults, deleteResult, downloadResults, downloadResultsAsPDF, searchResults, resetFilter, handleSizeChange, handleCurrentChange, getLevelType, getImageUrl, openEditDialog, submitEdit }
+    return { resultList, loading, downloading, downloadingPDF, currentPage, pageSize, total, filterForm, selectedResults, editDialogVisible, editFormRef, submitting, editForm, editRules, getResultList, handleSelectionChange, deleteSelectedResults, deleteResult, downloadResults, downloadResultsAsPDF, searchResults, resetFilter, handleSizeChange, handleCurrentChange, getLevelType, getImageUrl, getPreviewList, openEditDialog, submitEdit }
   }
 }
 </script>

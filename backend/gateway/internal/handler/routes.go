@@ -62,12 +62,12 @@ func RegisterRoutes(server *rest.Server, ctx *svc.ServiceContext) {
 			// 面容分析
 			{
 				Method:  http.MethodPost,
-				Path:    "/doubao/analyzeFace",
+				Path:    "/deepseek/analyzeFace",
 				Handler: AnalyzeFaceHandler(ctx),
 			},
 			{
 				Method:  http.MethodPost,
-				Path:    "/doubao/analyzeMulti",
+				Path:    "/deepseek/analyzeMulti",
 				Handler: AnalyzeFaceMultiHandler(ctx),
 			},
 			// 检测记录
@@ -78,7 +78,7 @@ func RegisterRoutes(server *rest.Server, ctx *svc.ServiceContext) {
 			},
 			{
 				Method:  http.MethodDelete,
-				Path:    "/testResult/{id}",
+				Path:    "/testResult/:id",
 				Handler: DeleteResultHandler(ctx),
 			},
 			{
@@ -136,7 +136,7 @@ func RegisterRoutes(server *rest.Server, ctx *svc.ServiceContext) {
 			},
 			{
 				Method:  http.MethodDelete,
-				Path:    "/conversation/{id}",
+				Path:    "/conversation/:id",
 				Handler: DeleteConversationHandler(ctx),
 			},
 		}...),
@@ -145,7 +145,7 @@ func RegisterRoutes(server *rest.Server, ctx *svc.ServiceContext) {
 	// 静态文件服务（上传的文件）
 	server.AddRoute(rest.Route{
 		Method:  http.MethodGet,
-		Path:    "/uploads/{file}",
+		Path:    "/uploads/:file",
 		Handler: StaticFileHandler(ctx),
 	})
 }

@@ -420,7 +420,7 @@ export default {
         const formData = new FormData();
         selectedFiles.value.forEach(f => formData.append('images', f.raw));
 
-        const response = await faceAnalysisRequest.post('/doubao/analyzeMulti', formData);
+        const response = await faceAnalysisRequest.post('/deepseek/analyzeMulti', formData);
         if (response && response.code === 1) {
           analysisResult.value = response.data;
           showResults.value = true;
@@ -452,7 +452,7 @@ export default {
     const syncDisplay = () => {
       const r = analysisResult.value;
       if (!r) { displayImages.value = []; skippedNames.value = ''; return; }
-      displayImages.value = (r.imagePaths && r.imagePaths.length) ? r.imagePaths : (r.imagePath ? [r.imagePath] : []);
+      displayImages.value = (r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])));
       if (r.skippedImages && r.skippedImages.length) {
         skippedNames.value = r.skippedImages.map(p => {
           const idx = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
@@ -484,7 +484,7 @@ export default {
       const r = analysisResult.value;
       if (!r) { ElMessage.error('没有可导出的分析结果'); return; }
 
-      const imgs = (r.imagePaths && r.imagePaths.length) ? r.imagePaths : (r.imagePath ? [r.imagePath] : []);
+      const imgs = (r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])));
       const imgHtml = imgs.map(src =>
         `<div style="flex:1; min-width:240px; text-align:center;"><img src="${src}" style="max-width:100%; max-height:280px; border-radius:8px; box-shadow:0 2px 12px rgba(0,0,0,0.1);" /></div>`
       ).join('');

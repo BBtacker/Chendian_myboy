@@ -172,6 +172,8 @@ faceTest/
     └── src/components/               # FaceAnalysis / TestResult / Statistics 等
 ```
 
+![仓库结构](docs/images/repo-files.png)
+
 ## 快速开始
 
 ### 前置条件
@@ -255,8 +257,8 @@ npm run dev
 |------|------|------|------|
 | 认证 | `/login` `/register` | POST | 登录 / 注册 |
 | 用户 | `/user` | GET/PUT | 获取 / 更新用户信息 |
-| 面容分析 | `/doubao/analyzeFace` | POST | 单图分析（异步，网关轮询 90s） |
-| 面容分析 | `/doubao/analyzeMulti` | POST | 多图综合分析（人脸门控 + 特征平均） |
+| 面容分析 | `/deepseek/analyzeFace` | POST | 单图分析（异步，网关轮询 90s） |
+| 面容分析 | `/deepseek/analyzeMulti` | POST | 多图综合分析（人脸门控 + 特征平均） |
 | 记录 | `/testResult/result` | GET | 历史记录（分页 / 筛选） |
 | 记录 | `/testResult/{id}` | DELETE | 删除记录 |
 | 导出 | `/testResult/download` | GET | 导出 Excel |
@@ -264,7 +266,19 @@ npm run dev
 | 统计 | `/statistics/overview` `/detail` | GET | 统计概览 / 详情 |
 | 对话 | `/conversation/*` | — | AI 医疗助手 |
 
-> 注：`/doubao/*` 为历史路径命名，实际处理走 go-zero 微服务流水线（EfficientNet-B3 → Milvus → DeepSeek），与豆包无关。
+## 界面预览
+
+| 登录 | 面容分析报告 |
+|------|--------------|
+| ![登录](docs/images/login.png) | ![面容分析报告](docs/images/analysis-result.png) |
+
+| 检测记录 | 统计分析 |
+|----------|----------|
+| ![检测记录](docs/images/records.png) | ![统计分析](docs/images/statistics.png) |
+
+| PDF 报告打印 |
+|--------------|
+| ![PDF 报告](docs/images/report-print.png) |
 
 ## 开源协议
 

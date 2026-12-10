@@ -115,6 +115,7 @@ message UpdateResultReq {
   int64 user_id = 2;
   string level = 3;
   string visualization_description = 4;
+  bool is_gland_face = 5;
 }
 
 message UpdateResultResp {
