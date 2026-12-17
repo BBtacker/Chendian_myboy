@@ -40,8 +40,6 @@ backend/uploads/
 uploads/
 *.pkl
 *.pt
-*.onnx
-*.onnx.data
 
 # === 前端依赖与构建 ===
 node_modules/

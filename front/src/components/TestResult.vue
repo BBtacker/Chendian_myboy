@@ -217,7 +217,7 @@
 
 <script>
 import { ref, onMounted } from 'vue'
-import request, { downloadRequest } from '../utils/request'
+import request, { downloadRequest, authImageUrl } from '../utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Delete, Download, Filter, Search, Refresh, List, Picture, Edit } from '@element-plus/icons-vue'
 
@@ -313,7 +313,10 @@ export default {
         if (filterForm.value.startDate) params.startDate = filterForm.value.startDate
         if (filterForm.value.endDate) params.endDate = filterForm.value.endDate
         const res = await downloadRequest.get('/testResult/download/pdf', { params })
-        const blob = new Blob([res.data], { type: 'text/html' })
+        // 导出的 HTML 中图片地址无 token，下载前补上访问令牌（/uploads/** 需要 JWT）
+        const rawHtml = await res.data.text()
+        const html = rawHtml.replace(/(src|href)="([^"]*\/uploads\/[^"]*)"/g, (m, attr, url) => `${attr}="${authImageUrl(url)}"`)
+        const blob = new Blob([html], { type: 'text/html' })
         const url = window.URL.createObjectURL(blob)
         const link = document.createElement('a'); link.href = url; link.download = `检测记录_${Date.now()}.pdf.html`; link.click()
         window.URL.revokeObjectURL(url); ElMessage.success('PDF下载成功')
@@ -337,14 +340,14 @@ export default {
       if (!row) return ''
       const url = row.imageUrl || row.imagePath || ''
       if (!url) return ''
-      if (url.startsWith('http')) return url
+      if (url.startsWith('http')) return authImageUrl(url)
       // 兜底：相对路径走网关静态服务
-      return 'http://localhost:8080/uploads/' + url
+      return authImageUrl('http://localhost:8080/uploads/' + url)
     }
 
     const getPreviewList = (row) => {
       if (!row) return []
-      const urls = (row.imageUrls && row.imageUrls.length ? row.imageUrls : []).filter(Boolean)
+      const urls = (row.imageUrls && row.imageUrls.length ? row.imageUrls : []).filter(Boolean).map(authImageUrl)
       if (urls.length) return urls
       const one = getImageUrl(row)
       return one ? [one] : []

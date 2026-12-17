@@ -19,33 +19,25 @@ type Config struct {
 		DB       int
 	}
 
-	RabbitMQ struct {
-		URL            string
-		Exchange       string `json:",default=diagnosis.exchange"`
-		Queue          string `json:",default=diagnosis.queue"`
-		DLXExchange    string `json:",default=diagnosis.dlx.exchange"`
-		DLXQueue       string `json:",default=diagnosis.dlx.queue"`
-		PrefetchCount  int    `json:",default=1"`
-	}
-
 	Milvus struct {
-		Address string
+		Address    string
+		Collection string `json:",default=diagnosis_features_v2"`
+		Dimension  int    `json:",default=512"` // ArcFace 特征维度，须与特征服务输出一致
 	}
 
 	DeepSeek struct {
-		APIKey string
+		APIKey string // 生产环境建议通过环境变量 DEEPSEEK_API_KEY 注入
 		Model  string `json:",default=deepseek-chat"`
 	}
 
-	// 特征提取服务（EfficientNet-B3 ONNX, Python 微服务）
+	// 本地特征提取服务（MediaPipe Face Landmarker + ArcFace/ONNX）
 	FeatureExtractor struct {
 		URL     string `json:",default=http://127.0.0.1:8085"`
 		Timeout int    `json:",default=60"`    // 秒
-		Enabled bool   `json:",default=false"` // true 时使用真实特征提取，false 回退 Mock
+		Enabled bool   `json:",default=false"` // true 时使用本地特征提取服务
 	}
 
 	// 上传图片存储根目录（相对诊断服务工作目录）
-	// 用于读取 task.ImagePath 对应的图片文件
 	UploadBasePath string `json:",default=./uploads"`
 
 	Cache struct {
@@ -53,7 +45,6 @@ type Config struct {
 	}
 
 	Diagnosis struct {
-		MaxRetry       int `json:",default=5"`
-		RetryBaseDelay int `json:",default=1"` // 重试基础延迟（秒）
+		Workers int `json:",default=2"` // 进程内工作池并发数
 	}
 }

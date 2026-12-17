@@ -72,27 +72,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # RabbitMQ (消息队列)
-  rabbitmq:
-    image: rabbitmq:3.13-management
-    container_name: facetest-rabbitmq
-    restart: always
-    environment:
-      RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: your-rabbitmq-password
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    networks:
-      - facetest-net
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-
   # Milvus 依赖 - etcd for Milvus
   milvus-etcd:
     image: quay.io/coreos/etcd:v3.5.5
@@ -199,8 +178,8 @@ services:
     networks:
       - facetest-net
 
-  # 特征提取服务（EfficientNet-B3）
-  # 注意: 需将 efficientnet_b3.onnx 放入 feature_extractor/models/ 目录后再构建
+  # 特征提取服务（MediaPipe FaceLandmarker + ArcFace 512维）
+  # 注意: 需将 face_landmarker.task 与 arcface_w600k_r50.onnx 放入 feature_extractor/models/ 目录后再构建
   feature-extractor:
     build:
       context: ../feature_extractor
@@ -226,8 +205,6 @@ services:
       mysql:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      rabbitmq:
         condition: service_healthy
       milvus:
         condition: service_healthy
@@ -288,7 +265,6 @@ volumes:
   mysql_data:
   redis_data:
   etcd_data:
-  rabbitmq_data:
   milvus_etcd_data:
   milvus_minio_data:
   milvus_data:

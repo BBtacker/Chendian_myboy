@@ -45,8 +45,8 @@ func (l *UploadAvatarLogic) UploadAvatar(req *authpb.UploadAvatarReq) (*authpb.U
 		}, nil
 	}
 
-	// 存储文件
-	_, url, err := l.svcCtx.FileStorage.UploadFromBytes(req.FileData, req.Filename)
+	// 存储文件（存入 u_<user_id>/ 目录，并剥离 EXIF 等元数据）
+	_, url, err := l.svcCtx.FileStorage.UploadFromBytesForUser(req.FileData, req.Filename, uint64(req.UserId))
 	if err != nil {
 		l.Errorf("头像上传失败: %v", err)
 		return &authpb.UploadAvatarResp{

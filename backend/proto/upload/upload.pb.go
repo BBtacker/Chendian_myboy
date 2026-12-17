@@ -22,10 +22,12 @@ const (
 )
 
 type UploadImageReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FileData      []byte                 `protobuf:"bytes,1,opt,name=file_data,json=fileData,proto3" json:"file_data,omitempty"`
-	Filename      string                 `protobuf:"bytes,2,opt,name=filename,proto3" json:"filename,omitempty"`
-	ContentType   string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	FileData    []byte                 `protobuf:"bytes,1,opt,name=file_data,json=fileData,proto3" json:"file_data,omitempty"`
+	Filename    string                 `protobuf:"bytes,2,opt,name=filename,proto3" json:"filename,omitempty"`
+	ContentType string                 `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	// 上传者用户ID：文件将保存到 u_<user_id>/ 目录，用于访问鉴权（图片仅本人可见）
+	UserId        int64 `protobuf:"varint,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -79,6 +81,13 @@ func (x *UploadImageReq) GetContentType() string {
 		return x.ContentType
 	}
 	return ""
+}
+
+func (x *UploadImageReq) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
 }
 
 type UploadImageResp struct {
@@ -265,11 +274,12 @@ var File_proto_upload_upload_proto protoreflect.FileDescriptor
 
 const file_proto_upload_upload_proto_rawDesc = "" +
 	"\n" +
-	"\x19proto/upload/upload.proto\x12\x06upload\"l\n" +
+	"\x19proto/upload/upload.proto\x12\x06upload\"\x85\x01\n" +
 	"\x0eUploadImageReq\x12\x1b\n" +
 	"\tfile_data\x18\x01 \x01(\fR\bfileData\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x12!\n" +
-	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\"\x90\x01\n" +
+	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\x03R\x06userId\"\x90\x01\n" +
 	"\x0fUploadImageResp\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x03R\x04code\x12\x10\n" +
 	"\x03msg\x18\x02 \x01(\tR\x03msg\x12\x1d\n" +

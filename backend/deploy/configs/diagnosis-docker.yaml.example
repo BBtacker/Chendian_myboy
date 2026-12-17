@@ -15,25 +15,20 @@ RedisStore:
   Password: ""
   DB: 0
 
-RabbitMQ:
-  URL: "amqp://admin:your-rabbitmq-password@rabbitmq:5672/"
-  Exchange: "diagnosis.exchange"
-  Queue: "diagnosis.queue"
-  DLXExchange: "diagnosis.dlx.exchange"
-  DLXQueue: "diagnosis.dlx.queue"
-  PrefetchCount: 1
-
 Milvus:
   Address: "milvus:19530"
+  Collection: "diagnosis_features_v2"
+  Dimension: 512
 
 DeepSeek:
-  APIKey: "sk-your-deepseek-api-key"
-  Model: "deepseek-v4-flash"
+  # 仅用于把规则结论+匿名测量值润色为报告文本，不传图片；建议通过环境变量 DEEPSEEK_API_KEY 注入
+  APIKey: ""
+  Model: "deepseek-chat"
 
 FeatureExtractor:
   URL: "http://feature-extractor:8085"
   Timeout: 60
-  Enabled: true    # 模型已就位、feature-extractor 容器已启动，启用真实 EfficientNet-B3 特征提取
+  Enabled: true    # MediaPipe Tasks FaceLandmarker + ArcFace(512维) 特征服务
 
 UploadBasePath: "/app/uploads"
 
@@ -41,8 +36,7 @@ Cache:
   TTL: 3600
 
 Diagnosis:
-  MaxRetry: 5
-  RetryBaseDelay: 1
+  Workers: 2
 
 Log:
   Mode: console

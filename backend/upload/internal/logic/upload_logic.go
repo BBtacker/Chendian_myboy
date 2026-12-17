@@ -39,8 +39,15 @@ func (l *UploadImageLogic) UploadImage(req *uploadpb.UploadImageReq) (*uploadpb.
 		}, nil
 	}
 
-	// 存储文件
-	path, url, err := l.svcCtx.FileStorage.UploadFromBytes(req.FileData, req.Filename)
+	if req.UserId <= 0 {
+		return &uploadpb.UploadImageResp{
+			Code: 0,
+			Msg:  "缺少用户信息，拒绝上传",
+		}, nil
+	}
+
+	// 存储文件（存入 u_<user_id>/ 目录，并剥离 EXIF 等元数据）
+	path, url, err := l.svcCtx.FileStorage.UploadFromBytesForUser(req.FileData, req.Filename, uint64(req.UserId))
 	if err != nil {
 		l.Errorf("图片上传失败: %v", err)
 		return &uploadpb.UploadImageResp{

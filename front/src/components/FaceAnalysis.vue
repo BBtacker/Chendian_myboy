@@ -242,7 +242,7 @@
 
 <script>
 import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue';
-import request, { downloadRequest, faceAnalysisRequest } from '../utils/request';
+import request, { downloadRequest, faceAnalysisRequest, authImageUrl } from '../utils/request';
 import { ElMessage } from 'element-plus';
 import {
   Camera,
@@ -452,7 +452,8 @@ export default {
     const syncDisplay = () => {
       const r = analysisResult.value;
       if (!r) { displayImages.value = []; skippedNames.value = ''; return; }
-      displayImages.value = (r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])));
+      const rawImgs = (r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])));
+      displayImages.value = rawImgs.map(authImageUrl);
       if (r.skippedImages && r.skippedImages.length) {
         skippedNames.value = r.skippedImages.map(p => {
           const idx = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
@@ -484,7 +485,7 @@ export default {
       const r = analysisResult.value;
       if (!r) { ElMessage.error('没有可导出的分析结果'); return; }
 
-      const imgs = (r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])));
+      const imgs = ((r.imageUrls && r.imageUrls.length) ? r.imageUrls : (r.imageUrl ? [r.imageUrl] : (r.imagePaths && r.imagePaths.length ? r.imagePaths : (r.imagePath ? [r.imagePath] : [])))).map(authImageUrl);
       const imgHtml = imgs.map(src =>
         `<div style="flex:1; min-width:240px; text-align:center;"><img src="${src}" style="max-width:100%; max-height:280px; border-radius:8px; box-shadow:0 2px 12px rgba(0,0,0,0.1);" /></div>`
       ).join('');

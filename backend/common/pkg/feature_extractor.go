@@ -30,15 +30,26 @@ type FeatureExtractor struct {
 	client  *http.Client
 }
 
+// ImageQuality 图片可用性评估结果（姿态、清晰度、人脸占比）
+type ImageQuality struct {
+	Usable        bool    `json:"usable"`
+	Reason        string  `json:"reason"`
+	YawDeg        float64 `json:"yaw_deg"`
+	PitchDeg      float64 `json:"pitch_deg"`
+	BlurScore     float64 `json:"blur_score"`
+	FaceAreaRatio float64 `json:"face_area_ratio"`
+}
+
 // ExtractResult 特征提取结果
 type ExtractResult struct {
 	Code           int                `json:"code"`
 	Msg            string             `json:"msg"`
 	FeatureVector  []float32          `json:"feature_vector"`
 	Dimension      int                `json:"dimension"`
-	Description    string             `json:"description"`
+	EmbeddingModel string             `json:"embedding_model"`
 	FaceDetected   bool               `json:"face_detected"`
 	Measurements   map[string]float64 `json:"measurements"`
+	Quality        ImageQuality       `json:"quality"`
 	ElapsedMs      int                `json:"elapsed_ms"`
 }
 

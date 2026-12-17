@@ -95,7 +95,7 @@ check_infra() {
         echo -e "  ${YELLOW}⚠ 以下基础设施未启动:${NC}"
         echo -e "$missing"
         echo -e "  ${YELLOW}请先在 deploy 目录启动 Docker 容器:${NC}"
-        echo -e "  ${CYAN}  cd backend/deploy && docker-compose up -d mysql redis etcd rabbitmq milvus${NC}"
+        echo -e "  ${CYAN}  cd backend/deploy && docker-compose up -d mysql redis etcd milvus${NC}"
         echo -e "  ${CYAN}  docker-compose ps   # 等待所有服务 healthy${NC}"
         echo -e "  ${YELLOW}（注意: 先启动 Docker Desktop）${NC}"
         return 1

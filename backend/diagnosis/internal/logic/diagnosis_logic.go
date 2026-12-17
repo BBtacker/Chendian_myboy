@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"faceTest/backend/common/model"
@@ -65,12 +68,22 @@ func (l *GetTaskStatusLogic) GetTaskStatus(req *diagnosispb.GetTaskStatusReq) (*
 		return nil, err
 	}
 
+	// 任务完成时返回精确的 result_id，网关据此拉取对应的那一条结果（避免按用户取最新一条取错）
+	var resultID int64
+	if task.Status == model.TaskStatusCompleted {
+		var res model.DiagnosisResult
+		if err := l.svcCtx.DB.Select("id").Where("task_id = ?", task.ID).First(&res).Error; err == nil {
+			resultID = int64(res.ID)
+		}
+	}
+
 	return &diagnosispb.GetTaskStatusResp{
 		TaskId:       int64(task.ID),
 		TaskNo:       task.TaskNo,
 		Status:       int32(task.Status),
 		RetryCount:   int32(task.RetryCount),
 		ErrorMessage: task.ErrorMessage,
+		ResultId:     resultID,
 	}, nil
 }
 
@@ -157,13 +170,14 @@ func NewDeleteDiagnosisResultLogic(ctx context.Context, svcCtx *svc.ServiceConte
 }
 
 func (l *DeleteDiagnosisResultLogic) DeleteDiagnosisResult(req *diagnosispb.DeleteResultReq) (*diagnosispb.DeleteResultResp, error) {
-	result := l.svcCtx.DB.Where("id = ? AND user_id = ?", req.ResultId, req.UserId).Delete(&model.DiagnosisResult{})
-	if result.Error != nil {
-		return &diagnosispb.DeleteResultResp{Code: 0, Msg: "删除失败"}, nil
-	}
-	if result.RowsAffected == 0 {
+	var result model.DiagnosisResult
+	if err := l.svcCtx.DB.Where("id = ? AND user_id = ?", req.ResultId, req.UserId).First(&result).Error; err != nil {
 		return &diagnosispb.DeleteResultResp{Code: 0, Msg: "记录不存在或无权限"}, nil
 	}
+	if err := l.svcCtx.DB.Delete(&result).Error; err != nil {
+		return &diagnosispb.DeleteResultResp{Code: 0, Msg: "删除失败"}, nil
+	}
+	l.removeResultImages(&result)
 	return &diagnosispb.DeleteResultResp{Code: 1, Msg: "删除成功"}, nil
 }
 
@@ -187,9 +201,17 @@ func (l *BatchDeleteResultsLogic) BatchDeleteResults(req *diagnosispb.BatchDelet
 		return &diagnosispb.BatchDeleteResp{Code: 0, Msg: "请选择要删除的记录"}, nil
 	}
 
+	var results []model.DiagnosisResult
+	l.svcCtx.DB.Where("id IN ? AND user_id = ?", req.Ids, req.UserId).Find(&results)
+
 	result := l.svcCtx.DB.Where("id IN ? AND user_id = ?", req.Ids, req.UserId).Delete(&model.DiagnosisResult{})
 	if result.Error != nil {
 		return &diagnosispb.BatchDeleteResp{Code: 0, Msg: "批量删除失败"}, nil
+	}
+
+	// 级联删除磁盘上的图片文件，避免隐私图片长期残留
+	for i := range results {
+		removeResultImages(l.svcCtx.Config.UploadBasePath, &results[i])
 	}
 
 	return &diagnosispb.BatchDeleteResp{
@@ -197,6 +219,40 @@ func (l *BatchDeleteResultsLogic) BatchDeleteResults(req *diagnosispb.BatchDelet
 		Msg:          fmt.Sprintf("成功删除 %d 条记录", result.RowsAffected),
 		DeletedCount: int32(result.RowsAffected),
 	}, nil
+}
+
+// removeResultImages 删除结果关联的本地图片文件
+func (l *DeleteDiagnosisResultLogic) removeResultImages(result *model.DiagnosisResult) {
+	removeResultImages(l.svcCtx.Config.UploadBasePath, result)
+}
+
+func removeResultImages(base string, result *model.DiagnosisResult) {
+	if result == nil {
+		return
+	}
+	if base == "" {
+		base = "./uploads"
+	}
+	var paths []string
+	raw := strings.TrimSpace(result.ImagePath)
+	if strings.HasPrefix(raw, "[") {
+		_ = json.Unmarshal([]byte(raw), &paths)
+	} else if raw != "" {
+		paths = append(paths, raw)
+	}
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		clean := filepath.Clean(strings.TrimPrefix(filepath.ToSlash(p), "./"))
+		if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+			continue
+		}
+		if err := os.Remove(filepath.Join(base, filepath.FromSlash(clean))); err != nil && !os.IsNotExist(err) {
+			logx.Errorf("删除结果图片失败: path=%s, err=%v", p, err)
+		}
+	}
 }
 
 // UpdateDiagnosisResultLogic 更新诊断结果

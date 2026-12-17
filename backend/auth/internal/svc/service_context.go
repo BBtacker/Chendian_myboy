@@ -1,6 +1,8 @@
 package svc
 
 import (
+	"os"
+
 	"faceTest/backend/auth/internal/config"
 	"faceTest/backend/common/model"
 	"faceTest/backend/common/pkg"
@@ -24,6 +26,14 @@ type ServiceContext struct {
 
 // NewServiceContext 创建认证服务上下文
 func NewServiceContext(c config.Config) *ServiceContext {
+	// 环境变量可覆盖敏感配置（优先于配置文件）
+	if v := os.Getenv("MYSQL_DSN"); v != "" {
+		c.MySQL.DataSource = v
+	}
+	if v := os.Getenv("JWT_SECRET"); v != "" {
+		c.JWT.Secret = v
+	}
+
 	// 初始化MySQL
 	db, err := gorm.Open(mysql.Open(c.MySQL.DataSource), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),

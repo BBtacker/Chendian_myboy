@@ -10,8 +10,9 @@ RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua
 COPY app/ ./app/
 COPY config.env ./
 
-# 模型文件（构建时注入，或通过卷挂载）
-# COPY models/efficientnet_b3.onnx ./models/efficientnet_b3.onnx
+# 模型文件（通过卷挂载到 /app/models）
+# 需要: models/face_landmarker.task 与 models/arcface_w600k_r50.onnx
+# （compile 自 python:3.11-slim 需要 opencv 依赖 libglib2.0-0，opencv-python-headless 已尽量自包含）
 
 EXPOSE 8085
 

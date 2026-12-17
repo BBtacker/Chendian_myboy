@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"faceTest/backend/common/middleware"
@@ -208,18 +210,55 @@ func HealthHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 	}
 }
 
-// StaticFileHandler 静态文件服务
+// StaticFileHandler 图片文件访问（需要登录，且仅能访问本人目录下的图片）
+// 认证方式：Authorization: Bearer <token> 或 ?token=<token>（方便 <img> 标签直接引用）
 func StaticFileHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// 简单的静态文件服务
-		filePath := r.URL.Path
-		if len(filePath) > 9 { // strip "/uploads/"
-			filePath = filePath[9:]
-			fullPath := ctx.FileStorage.GetFullPath(filePath)
-			http.ServeFile(w, r, fullPath)
+		// 1. 认证
+		token := ""
+		if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
+			token = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		}
+		if token == "" {
+			token = r.URL.Query().Get("token")
+		}
+		claims, err := pkg.ParseToken(token)
+		if err != nil || claims == nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		http.NotFound(w, r)
+
+		// 2. 解析并清理相对路径，防止路径穿越
+		filePath := strings.TrimPrefix(r.URL.Path, "/uploads/")
+		filePath = strings.TrimPrefix(filePath, "/")
+		if filePath == "" {
+			http.NotFound(w, r)
+			return
+		}
+		clean := strings.TrimPrefix(path.Clean("/"+filePath), "/")
+		if clean == "" || clean == "." || strings.HasPrefix(clean, "..") {
+			http.NotFound(w, r)
+			return
+		}
+
+		// 3. 归属校验：新文件位于 u_<userID>/ 下，仅本人可访问；
+		//    历史遗留文件（不以上述前缀开头）只要求已登录，保证老数据仍可查看
+		if strings.HasPrefix(clean, "u_") {
+			ownerPrefix := fmt.Sprintf("u_%d/", claims.UserID)
+			if !strings.HasPrefix(clean, ownerPrefix) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+		}
+
+		fullPath, err := ctx.FileStorage.SafeFullPath(clean)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeFile(w, r, fullPath)
 	}
 }
 
