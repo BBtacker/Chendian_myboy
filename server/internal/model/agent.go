@@ -55,6 +55,7 @@ const (
 	ApprovalRejected  = "rejected"
 	ApprovalConsumed  = "consumed" // 已批准且已放行执行（防重放）
 	ApprovalCancelled = "cancelled"
+	ApprovalExpired   = "expired" // 超时未处理，自动失效（不可再批准/执行）
 )
 
 // AgentApproval 危险操作的审批单（对应表 agent_approvals）。
@@ -62,16 +63,17 @@ const (
 // 而是落一条 pending 审批单并推送 tool_confirmation 事件；前端批准后，
 // loop 层据 ArgsKey 命中已批准记录放行执行（消费后置 consumed，防重放）。
 type AgentApproval struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	RecordID  uint      `gorm:"default:0;index" json:"record_id"`
-	ToolName  string    `gorm:"size:64" json:"tool_name"`
-	Args      string    `gorm:"type:text" json:"args"`        // 模型原始参数（JSON）
-	ArgsKey   string    `gorm:"size:512;default:''" json:"-"` // 规范化执行键（如 write:/sandbox/a.txt），用于批准放行匹配
-	ArgsHuman string    `gorm:"type:text" json:"args_human"`  // 人类可读的参数摘要（前端展示）
-	Status    string    `gorm:"size:20;default:pending;index" json:"status"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        uint       `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID    uint       `gorm:"index" json:"user_id"`
+	RecordID  uint       `gorm:"default:0;index" json:"record_id"`
+	ToolName  string     `gorm:"size:64" json:"tool_name"`
+	Args      string     `gorm:"type:text" json:"args"`        // 模型原始参数（JSON）
+	ArgsKey   string     `gorm:"size:512;default:''" json:"-"` // 规范化执行键（如 write:/sandbox/a.txt），用于批准放行匹配
+	ArgsHuman string     `gorm:"type:text" json:"args_human"`  // 人类可读的参数摘要（前端展示）
+	Status    string     `gorm:"size:20;default:pending;index" json:"status"`
+	ExpiresAt *time.Time `json:"expires_at"` // 审批单过期时间；过期后不可批准/执行（nil 视为永不过期，兼容历史数据）
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 // TableName 指定表名

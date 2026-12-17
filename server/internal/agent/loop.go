@@ -156,6 +156,8 @@ func (k *AgentKernel) TurnLoop(ctx context.Context, userID, sessionID uint, ques
 	if mem := k.FormatForPrompt(userID); mem != "" {
 		system += "\n\n" + mem
 	}
+	// 工具返回内容属于不可信数据：把安全规则写进 system prompt（防间接提示注入）
+	system += "\n\n" + untrustedDataPolicy
 
 	// 用户提问落库
 	var userMsgID uint
@@ -221,6 +223,8 @@ func (k *AgentKernel) TurnLoop(ctx context.Context, userID, sessionID uint, ques
 func (k *AgentKernel) toolLoop(ctx context.Context, userID, sessionID, recordID uint, sessionImages []string, messages []chatMessage, tools []Tool, emit func(*StreamEvent)) (string, int, int, error) {
 	full := &strings.Builder{}
 	promptTokens, completionTokens := 0, 0
+	// 循环检测：按"工具名 + 规范化参数"统计本轮调用次数
+	callCounts := map[string]int{}
 	for step := 0; step < maxSteps; step++ {
 		// 真·流式：文本/深度思考增量在 streamChat 内随 LLM chunk 到达即推送（emit 可为 nil）
 		resp, err := k.streamChat(ctx, messages, tools, emit, step)
@@ -251,8 +255,9 @@ func (k *AgentKernel) toolLoop(ctx context.Context, userID, sessionID, recordID 
 		messages = append(messages, assistantMsg)
 
 		// 逐条执行工具
+		aborted := false
 		for _, tc := range resp.toolCalls {
-			if emit != nil {
+			if emit != nil && !aborted {
 				var args any
 				if json.Unmarshal([]byte(tc.Arguments), &args) != nil {
 					args = tc.Arguments
@@ -260,19 +265,46 @@ func (k *AgentKernel) toolLoop(ctx context.Context, userID, sessionID, recordID 
 				emit(&StreamEvent{Type: "tool_start", Name: tc.Name, Args: args, Step: step})
 			}
 
+			// 本轮已因重复调用熔断：剩余调用不再执行，仅补齐 tool 消息保证 tool_calls 成对
+			if aborted {
+				messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: abortedToolCallResult(tc.Name)})
+				continue
+			}
+
+			// 循环检测：同工具 + 同规范化参数在本轮重复出现 → 拦截不执行；
+			// 连续第三次出现则熔断本轮（跳出循环，强制模型基于已有结果作答）。
+			sig, repeat := observeToolCall(callCounts, tc.Name, tc.Arguments)
+			if repeat {
+				if emit != nil {
+					emit(&StreamEvent{Type: "tool_done", Name: tc.Name, Preview: "检测到重复调用，已拦截（未再次执行）", Step: step})
+				}
+				messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: duplicateToolCallResult(tc.Name)})
+				if callCounts[sig] > 2 {
+					aborted = true
+				}
+				continue
+			}
+
 			// 危险操作需人工批准（HITL）：未获批准则落审批单、推送确认事件并挂起本轮
 			if k.tools.RequiresApproval(tc.Name) {
 				key, human := k.resolveApprovalKey(tc.Name, json.RawMessage(tc.Arguments))
-				if k.authorizedFor(userID, key) {
-					// 该操作已获用户批准（approve 后 resume），直接执行
+				if appr, ok := k.consumeApproval(userID, tc.Name, key); ok {
+					// 已获用户批准（approve 后 resume）：严格执行审批单里保存的参数快照，
+					// 而不是模型本轮重新生成的参数 —— 杜绝"批准 A、执行 B"的 confused deputy。
+					tc.Arguments = appr.Args
 				} else {
 					apprID, err := k.requestApproval(userID, recordID, tc.Name, tc.Arguments, key, human)
 					if err != nil {
-						// 审批服务不可用：拒绝危险操作（fail-safe），不让其静默执行
+						// 审批服务不可用：拒绝危险操作（fail-safe），不让其静默执行；回填错误保持协议完整
 						if emit != nil {
 							emit(&StreamEvent{Type: "tool_done", Name: tc.Name,
 								Preview: "危险操作审批服务不可用，已阻止执行: " + err.Error(), Step: -1})
 						}
+						errOut, _ := json.Marshal(map[string]any{
+							"ok": false, "code": "approval_unavailable",
+							"error": "危险操作审批服务不可用，操作已被阻止执行。",
+						})
+						messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: wrapToolOutput(tc.Name, errOut)})
 						continue
 					}
 					if emit != nil {
@@ -299,9 +331,12 @@ func (k *AgentKernel) toolLoop(ctx context.Context, userID, sessionID, recordID 
 
 			resultJSON, runErr := k.runToolAndAudit(userID, sessionID, recordID, sessionImages, tc, emit)
 
-			// 工具结果以 role:"tool" 回喂模型
-			messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: string(resultJSON)})
+			// 工具结果以 role:"tool" 回喂模型；用不可信数据边界包裹，隔离其中可能存在的提示注入
+			messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: wrapToolOutput(tc.Name, resultJSON)})
 			_ = runErr
+		}
+		if aborted {
+			break
 		}
 	}
 	// 达到最大步数仍未收敛：不带工具再请求一次，强制模型基于已回收的工具结果作答，
@@ -322,7 +357,7 @@ func (k *AgentKernel) runToolAndAudit(userID, sessionID, recordID uint, sessionI
 	result, err := k.tools.Execute(&ToolContext{UserID: userID, RecordID: recordID, DB: k.db, ReportDir: k.reportDir(), FSRoot: k.fsRoot(), Images: sessionImages}, tc.Name, json.RawMessage(tc.Arguments))
 	var out []byte
 	if err != nil {
-		out, _ = json.Marshal(map[string]any{"ok": false, "error": err.Error()})
+		out, _ = json.Marshal(map[string]any{"ok": false, "code": "tool_error", "error": err.Error()})
 		if emit != nil {
 			emit(&StreamEvent{Type: "tool_done", Name: tc.Name, Preview: "工具执行失败: " + err.Error(), Step: -1})
 		}
@@ -716,25 +751,8 @@ func (k *AgentKernel) resolveApprovalKey(name string, args json.RawMessage) (key
 	return name + "|" + string(args), ""
 }
 
-// authorizedFor 判断某一授权键是否命中"已批准且未消费"的审批单。
-// 命中即消费（置 consumed），放行本次执行，防同一批准被重复利用（防重放）。
-func (k *AgentKernel) authorizedFor(userID uint, key string) bool {
-	if k.db == nil || key == "" {
-		return false
-	}
-	var appr model.AgentApproval
-	err := k.db.Where("user_id = ? AND args_key = ? AND status = ?",
-		userID, key, model.ApprovalApproved).Order("id DESC").First(&appr).Error
-	if err != nil {
-		return false
-	}
-	// 一次性消费：仅允许放行一次
-	k.db.Model(&model.AgentApproval{}).Where("id = ?", appr.ID).
-		Update("status", model.ApprovalConsumed)
-	return true
-}
-
 // requestApproval 落一条待审批单，返回审批单 ID。
+// 审批单自带 TTL（ApprovalTTL），过期后自动失效，避免陈旧审批被延迟触发。
 // DB 不可用（降级）时返回错误，调用方按 fail-safe 阻止危险操作。
 func (k *AgentKernel) requestApproval(userID, recordID uint, toolName, args, key, human string) (uint, error) {
 	if k.db == nil {
@@ -743,6 +761,7 @@ func (k *AgentKernel) requestApproval(userID, recordID uint, toolName, args, key
 	if human == "" {
 		human = strings.TrimSpace(args)
 	}
+	expiresAt := time.Now().Add(ApprovalTTL)
 	appr := &model.AgentApproval{
 		UserID:    userID,
 		RecordID:  recordID,
@@ -751,6 +770,7 @@ func (k *AgentKernel) requestApproval(userID, recordID uint, toolName, args, key
 		ArgsKey:   key,
 		ArgsHuman: human,
 		Status:    model.ApprovalPending,
+		ExpiresAt: &expiresAt,
 	}
 	if err := k.db.Create(appr).Error; err != nil {
 		return 0, err

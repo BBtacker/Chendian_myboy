@@ -66,12 +66,13 @@ func (k *AgentKernel) RunHeadless(ctx context.Context, userID uint, question str
 	}
 
 	messages := []chatMessage{
-		{Role: "system", Content: defaultSystemPrompt + " 当前为无人值守定时任务运行，只能使用提供的只读工具，无法执行任何需人工批准的危险操作。"},
+		{Role: "system", Content: defaultSystemPrompt + " 当前为无人值守定时任务运行，只能使用提供的只读工具，无法执行任何需人工批准的危险操作。\n\n" + untrustedDataPolicy},
 		{Role: "user", Content: question},
 	}
 
 	full := ""
 	promptTokens, completionTokens := 0, 0
+	callCounts := map[string]int{}
 	for step := 0; step < maxSteps; step++ {
 		resp, err := k.streamChat(ctx, messages, tools, nil, step)
 		if err != nil {
@@ -98,7 +99,12 @@ func (k *AgentKernel) RunHeadless(ctx context.Context, userID uint, question str
 
 		for _, tc := range resp.toolCalls {
 			var result any
-			if !allowedExec[tc.Name] {
+			if _, repeat := observeToolCall(callCounts, tc.Name, tc.Arguments); repeat {
+				// 循环检测：同工具同参数重复调用直接拦截（无人值守下更不能空转）
+				logf("[Scheduler][循环拦截] 重复调用 %s 已拦截", tc.Name)
+				result = map[string]any{"ok": false, "code": "duplicate_tool_call",
+					"error": "本轮已用完全相同参数调用过该工具，重复调用被拦截；请基于已有结果作答。"}
+			} else if !allowedExec[tc.Name] {
 				// 未授权工具（危险/不在白名单）：拒绝并回喂，让模型改走合规路径
 				logf("[Scheduler][工具拒绝] 无人值守模式禁止调用 %s", tc.Name)
 				result = map[string]any{"ok": false,
@@ -113,7 +119,7 @@ func (k *AgentKernel) RunHeadless(ctx context.Context, userID uint, question str
 			}
 			collectFile(result)
 			out, _ := json.Marshal(result)
-			messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: string(out)})
+			messages = append(messages, chatMessage{Role: "tool", ToolCallID: tc.ID, Content: wrapToolOutput(tc.Name, out)})
 		}
 	}
 	k.recordTokenUsage(userID, 0, model.TokenKindTask, promptTokens, completionTokens)
