@@ -57,6 +57,7 @@ func AnalyzeFaceMultiHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 				FileData:    data,
 				Filename:    fh.Filename,
 				ContentType: fh.Header.Get("Content-Type"),
+				UserId:      int64(userID),
 			})
 			upCancel()
 			if err != nil || upResp.Code != 1 {
@@ -106,14 +107,15 @@ func AnalyzeFaceMultiHandler(ctx *svc.ServiceContext) http.HandlerFunc {
 				continue
 			}
 
-			if statusResp.Status == 2 { // 已完成
-				listResp, err := ctx.DiagnosisClient.ListDiagnosisResults(resultCtx, &diagnosispb.ListResultsReq{
-					UserId:   int64(userID),
-					Page:     1,
-					PageSize: 1,
-				})
-				if err == nil && len(listResp.Records) > 0 {
-					result = listResp.Records[0]
+			if statusResp.Status == 2 { // 已完成：按 task_id 对应的 result_id 精确取结果
+				if statusResp.ResultId > 0 {
+					resResp, err := ctx.DiagnosisClient.GetDiagnosisResult(resultCtx, &diagnosispb.GetResultReq{
+						ResultId: statusResp.ResultId,
+						UserId:   int64(userID),
+					})
+					if err == nil && resResp.Id > 0 {
+						result = resResp
+					}
 				}
 				break
 			}

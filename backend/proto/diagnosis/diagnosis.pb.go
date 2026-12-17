@@ -386,12 +386,14 @@ func (x *GetTaskStatusReq) GetTaskId() int64 {
 }
 
 type GetTaskStatusResp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        int64                  `protobuf:"varint,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	TaskNo        string                 `protobuf:"bytes,2,opt,name=task_no,json=taskNo,proto3" json:"task_no,omitempty"`
-	Status        int32                  `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`
-	RetryCount    int32                  `protobuf:"varint,4,opt,name=retry_count,json=retryCount,proto3" json:"retry_count,omitempty"`
-	ErrorMessage  string                 `protobuf:"bytes,5,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	TaskId       int64                  `protobuf:"varint,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	TaskNo       string                 `protobuf:"bytes,2,opt,name=task_no,json=taskNo,proto3" json:"task_no,omitempty"`
+	Status       int32                  `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`
+	RetryCount   int32                  `protobuf:"varint,4,opt,name=retry_count,json=retryCount,proto3" json:"retry_count,omitempty"`
+	ErrorMessage string                 `protobuf:"bytes,5,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	// 任务完成时对应的诊断结果 ID（0 表示尚未生成），网关据此精确拉取结果
+	ResultId      int64 `protobuf:"varint,6,opt,name=result_id,json=resultId,proto3" json:"result_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -459,6 +461,13 @@ func (x *GetTaskStatusResp) GetErrorMessage() string {
 		return x.ErrorMessage
 	}
 	return ""
+}
+
+func (x *GetTaskStatusResp) GetResultId() int64 {
+	if x != nil {
+		return x.ResultId
+	}
+	return 0
 }
 
 type ListResultsReq struct {
@@ -1280,14 +1289,15 @@ const file_proto_diagnosis_diagnosis_proto_rawDesc = "" +
 	"\ttest_time\x18\v \x01(\tR\btestTime\x12%\n" +
 	"\x0eskipped_images\x18\f \x01(\tR\rskippedImages\"+\n" +
 	"\x10GetTaskStatusReq\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\x03R\x06taskId\"\xa3\x01\n" +
+	"\atask_id\x18\x01 \x01(\x03R\x06taskId\"\xc0\x01\n" +
 	"\x11GetTaskStatusResp\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\x03R\x06taskId\x12\x17\n" +
 	"\atask_no\x18\x02 \x01(\tR\x06taskNo\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\x05R\x06status\x12\x1f\n" +
 	"\vretry_count\x18\x04 \x01(\x05R\n" +
 	"retryCount\x12#\n" +
-	"\rerror_message\x18\x05 \x01(\tR\ferrorMessage\"\xed\x01\n" +
+	"\rerror_message\x18\x05 \x01(\tR\ferrorMessage\x12\x1b\n" +
+	"\tresult_id\x18\x06 \x01(\x03R\bresultId\"\xed\x01\n" +
 	"\x0eListResultsReq\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +

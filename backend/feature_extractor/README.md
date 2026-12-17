@@ -1,49 +1,61 @@
-# 特征提取服务（EfficientNet-B3 向量化）
+# 特征提取服务（MediaPipe FaceLandmarker + ArcFace 512 维）
 
-## 作用
-把诊断流水线中的「模拟特征提取」替换为真实 EfficientNet-B3 推理：
-- 输入：面部照片
-- 输出：1536 维特征向量（L2 归一化）+ 特征描述
-- 特征向量存入 Milvus 用于 RAG 检索，特征描述拼入 DeepSeek prompt
+FastAPI 微服务（默认 8085），负责诊断流水线中的**本地视觉部分**：
 
-## 你需要准备的数据（去网上找）
+- MediaPipe Tasks `FaceLandmarker`：478 个关键点、人脸框、人脸占比、拉普拉斯清晰度、yaw/pitch 姿态，做质量门控
+- 几何测量：口裂比、面下 1/3 比例、面宽高比、鼻唇角（3D）、面凸角（3D）、下巴深度比等
+- 人脸对齐 + ArcFace（w600k_r50.onnx）：输出 512 维 L2 归一化特征向量；模型缺失时回退 EfficientNet-B3（1536 维，仅兜底）
 
-### 1. EfficientNet-B3 ONNX 模型（必需）
-文件放入 `backend/feature_extractor/models/efficientnet_b3.onnx`
+图片只在本地本进程处理，不会被发送给任何外部 API。
 
-**获取方式（推荐，需要一台装了 Python 的机器）**：
+## 模型文件（放在 `models/` 目录）
+
+### 1. face_landmarker.task（必需）
+
 ```bash
-pip install torch torchvision onnx
-python export_model.py
+curl -L -o models/face_landmarker.task \
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
 ```
-`export_model.py` 会把 torchvision 的 EfficientNet-B3 预训练权重导出为 ONNX（去掉分类头，只保留 backbone，输出 1536 维特征）。
 
-**或者**：搜索下载现成的 `efficientnet-b3.onnx` / `efficientnet_b3.onnx`（务必确认是**去掉分类头的特征模型**，输出维度 1536，而非 1000 类分类模型）。
+### 2. arcface_w600k_r50.onnx（推荐，512 维）
 
-> 判断方法：下载后运行 `python -c "import onnxruntime as ort; s=ort.InferenceSession('models/efficientnet_b3.onnx'); print(s.get_outputs()[0].shape)"`，输出应为 `[None, 1536]`（或 `[1, 1536]`）。
+来自 InsightFace buffalo_l 包：
 
-### 2.（可选）历史病例特征数据（RAG 冷启动）
-系统运行后会自动积累（每次诊断把特征向量写入 Milvus）。如果想开箱就有检索效果，可准备一批标注了诊断结论的面部照片，调用 `/extract` 批量入库。**不准备也能跑**，只是前期 RAG 检索结果为空，DeepSeek 会退化为仅靠特征描述推理。
-
-## 启动（本地开发）
 ```bash
-cd backend/feature_extractor
+curl -L -o buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip
+unzip -j buffalo_l.zip buffalo_l/w600k_r50.onnx -d models/
+mv models/w600k_r50.onnx models/arcface_w600k_r50.onnx
+```
+
+### 3. efficientnet_b3.onnx（可选兜底）
+
+仅在 ArcFace 缺失时使用，1536 维，可用 `export_model.py` 导出。新旧向量维度不同：默认 Milvus 集合 `diagnosis_features_v2` 按 512 维创建，若回退到 1536 维需同步修改 `diagnosis.yaml` 中 `Milvus.Dimension: 1536` 并使用新集合。
+
+## 接口
+
+`POST /extract`（multipart `image` 文件）
+
+返回：
+
+```json
+{
+  "feature_vector": [/* 512 个 float 或空数组 */],
+  "dimension": 512,
+  "embedding_model": "arcface_w600k_r50",
+  "face_detected": true,
+  "measurements": { "mouth_aperture_ratio": 0.0, "...": 0.0 },
+  "quality": { "usable": true, "reason": "", "yaw_deg": 0.0, "pitch_deg": 0.0, "blur_score": 120.0, "face_area_ratio": 0.1 },
+  "landmark_count": 478,
+  "elapsed_ms": 123
+}
+```
+
+## 启动
+
+```bash
 pip install -r requirements.txt
-bash run.sh
-# 或: uvicorn main:app --host 0.0.0.0 --port 8085
+uvicorn app.main:app --host 0.0.0.0 --port 8085 --reload
+# 或 bash run.sh
 ```
 
-## 测试
-```bash
-curl -X POST http://localhost:8085/extract -F "image=@某张照片.jpg"
-# 返回 {"code":1, "feature_vector":[...1536个float...], "dimension":1536, "description":"{...}"}
-```
-
-## 与诊断服务对接
-诊断服务的 `diagnosis.yaml` 增加：
-```yaml
-FeatureExtractor:
-  URL: "http://127.0.0.1:8085"
-  Timeout: 10   # 秒
-```
-诊断流水线会改为：读取图片 → 调用特征服务 → 真实向量入 Milvus + 检索 → DeepSeek 推理。
+依赖：mediapipe、opencv-python-headless、onnxruntime、numpy、pillow、fastapi、uvicorn。

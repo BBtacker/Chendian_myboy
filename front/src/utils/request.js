@@ -118,5 +118,15 @@ downloadRequest.interceptors.response.use(
   }
 )
 
+// 图片访问鉴权：后端 /uploads/** 需要 JWT，<img> 标签无法带请求头，因此通过 ?token= 传递
+export function authImageUrl(url) {
+  if (!url) return ''
+  if (!url.includes('/uploads/')) return url
+  const token = localStorage.getItem('token')
+  if (!token) return url
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}token=${encodeURIComponent(token)}`
+}
+
 export { downloadRequest, faceAnalysisRequest }
 export default request

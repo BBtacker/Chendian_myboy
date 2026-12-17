@@ -4,3 +4,5 @@ onnxruntime>=1.17.0
 pillow>=10.0.0
 numpy>=1.26.0
 python-multipart>=0.0.9
+mediapipe>=0.10.14
+opencv-python-headless>=4.9.0

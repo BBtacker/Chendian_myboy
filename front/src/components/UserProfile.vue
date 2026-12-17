@@ -7,7 +7,7 @@
       <div class="banner-content">
         <div class="banner-avatar-wrap">
           <el-avatar
-            :src="profileForm.avatar || defaultAvatar"
+            :src="authImageUrl(profileForm.avatar) || defaultAvatar"
             :size="90"
             shape="circle"
             class="banner-avatar"
@@ -186,7 +186,7 @@
       destroy-on-close
     >
       <div class="avatar-edit">
-        <el-avatar :src="profileForm.avatar || defaultAvatar" :size="120" shape="circle" class="avatar-preview-img" />
+        <el-avatar :src="authImageUrl(profileForm.avatar) || defaultAvatar" :size="120" shape="circle" class="avatar-preview-img" />
         <el-upload
           class="avatar-upload"
           action="/api/user/avatar"
@@ -216,7 +216,7 @@
 
 <script>
 import { ref, computed, onMounted } from 'vue'
-import request from '../utils/request'
+import request, { authImageUrl } from '../utils/request'
 import { User, Edit, Picture, Message, Phone, Male, Female, Calendar, Location, Clock, Upload, QuestionFilled, Close, Check } from '@element-plus/icons-vue'
 
 export default {
@@ -297,7 +297,7 @@ export default {
 
     onMounted(() => { getCurrentUser() })
 
-    return { editFormRef, profileForm, editForm, formattedCreateTime, genderText, editRules, loading, errorMessage, successMessage, defaultAvatar, uploadHeaders, editDialogVisible, avatarDialogVisible, handleAvatarSuccess, handleAvatarError, beforeAvatarUpload, openEditDialog, openAvatarDialog, handleEditDialogClose, handleAvatarDialogClose, updateProfile }
+    return { authImageUrl, editFormRef, profileForm, editForm, formattedCreateTime, genderText, editRules, loading, errorMessage, successMessage, defaultAvatar, uploadHeaders, editDialogVisible, avatarDialogVisible, handleAvatarSuccess, handleAvatarError, beforeAvatarUpload, openEditDialog, openAvatarDialog, handleEditDialogClose, handleAvatarDialogClose, updateProfile }
   }
 }
 </script>

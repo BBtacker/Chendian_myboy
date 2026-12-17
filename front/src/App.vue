@@ -43,7 +43,7 @@
           <div class="sidebar-divider"></div>
           <div class="sidebar-user" v-if="userInfo">
             <el-avatar
-              :src="userInfo.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"
+              :src="authImageUrl(userInfo.avatar) || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"
               :size="36"
               class="sidebar-avatar"
             />
@@ -75,7 +75,7 @@
               <el-dropdown @command="handleUserCommand" trigger="click">
                 <div class="user-pill">
                   <el-avatar
-                    :src="userInfo.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"
+                    :src="authImageUrl(userInfo.avatar) || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'"
                     :size="38"
                     class="user-pill-avatar"
                   />
@@ -132,9 +132,8 @@ import {
   Setting,
   DataAnalysis
 } from '@element-plus/icons-vue'
-import request from './utils/request'
+import request, { authImageUrl } from './utils/request'
 import FaceAnalysis from './components/FaceAnalysis.vue'
-import ChatAssistant from './components/ChatAssistant.vue'
 import TestResult from './components/TestResult.vue'
 import Statistics from './components/Statistics.vue'
 import UserProfile from './components/UserProfile.vue'
@@ -144,7 +143,7 @@ import Register from './components/Register.vue'
 export default {
   name: 'App',
   components: {
-    FaceAnalysis, ChatAssistant, TestResult, Statistics, UserProfile,
+    FaceAnalysis, TestResult, Statistics, UserProfile,
     Login, Register,
     Camera, Cpu, Document, User, TrendCharts, SwitchButton, ArrowDown, ArrowRight, Setting, DataAnalysis
   },
@@ -157,7 +156,6 @@ export default {
 
     const menuItems = [
       { key: 'face-analysis', label: '面容分析', icon: 'Camera' },
-      { key: 'chat-assistant', label: 'AI助手', icon: 'Cpu' },
       { key: 'test-result', label: '检测记录', icon: 'Document' },
       { key: 'statistics', label: '统计分析', icon: 'TrendCharts' },
       { key: 'user-profile', label: '个人中心', icon: 'User' }
@@ -171,7 +169,6 @@ export default {
     const currentComponent = computed(() => {
       const componentMap = {
         'face-analysis': FaceAnalysis,
-        'chat-assistant': ChatAssistant,
         'test-result': TestResult,
         'statistics': Statistics,
         'user-profile': UserProfile
@@ -221,7 +218,6 @@ export default {
     const getPageTitle = (page) => {
       const titles = {
         'face-analysis': '面容分析',
-        'chat-assistant': 'AI智能助手',
         'test-result': '检测记录',
         'statistics': '统计分析',
         'user-profile': '个人中心'
@@ -230,6 +226,7 @@ export default {
     }
 
     return {
+      authImageUrl,
       isLoggedIn, currentView, activePage, userInfo, menuItems, currentDate, currentComponent, shouldKeepAlive,
       handleLoginSuccess, handleLogout, switchToPage, handleUserCommand, getPageTitle
     }

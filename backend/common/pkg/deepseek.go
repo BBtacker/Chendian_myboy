@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
-// DeepSeekClient DeepSeek API客户端
+// DeepSeekClient 文本 LLM 客户端（仅用于根据结构化结果撰写文字报告，不接触图片）
 type DeepSeekClient struct {
 	apiKey  string
 	baseURL string
@@ -23,7 +24,7 @@ type DeepSeekClient struct {
 
 // DeepSeekMessage 消息
 type DeepSeekMessage struct {
-	Role    string `json:"role"`    // system, user, assistant
+	Role    string `json:"role"` // system, user
 	Content string `json:"content"`
 }
 
@@ -54,15 +55,7 @@ type DeepSeekResponse struct {
 	} `json:"usage"`
 }
 
-// DiagnosisResult 诊断结果（DeepSeek返回解析）
-type DiagnosisAIResult struct {
-	IsGlandFace             bool    `json:"isGlandFace"`
-	Level                   string  `json:"level"`
-	VisualizationDescription string  `json:"visualizationDescription"`
-	ReferenceCases          []string `json:"referenceCases,omitempty"`
-}
-
-// NewDeepSeekClient 创建DeepSeek客户端
+// NewDeepSeekClient 创建 DeepSeek 客户端
 func NewDeepSeekClient(apiKey, model string) *DeepSeekClient {
 	return &DeepSeekClient{
 		apiKey:  apiKey,
@@ -79,8 +72,8 @@ func (dc *DeepSeekClient) ChatCompletion(ctx context.Context, messages []DeepSee
 	reqBody := DeepSeekRequest{
 		Model:       dc.model,
 		Messages:    messages,
-		MaxTokens:   4096,
-		Temperature: 0.3, // 低温度保证一致性
+		MaxTokens:   2048,
+		Temperature: 0.2, // 低温度保证表述稳定
 		Stream:      false,
 	}
 
@@ -122,68 +115,84 @@ func (dc *DeepSeekClient) ChatCompletion(ctx context.Context, messages []DeepSee
 	return &result, nil
 }
 
-// Diagnose 诊断（RAG增强 + 客观几何测量）
-// measurements: MediaPipe Face Mesh 提取的真实面部几何测量值（可为空）
-func (dc *DeepSeekClient) Diagnose(ctx context.Context, featureDescription string, referenceCases string, measurements map[string]float64, extraContext string) (*DiagnosisAIResult, error) {
-	systemPrompt := `你是一名专业的耳鼻喉科医学影像分析专家，专注于儿童腺样体面容的早期筛查。
+// ReportInput 撰写报告所需的全部信息（只包含数值与匿名文本，不含图片、URL、路径、文件名、用户ID）
+type ReportInput struct {
+	Level          string
+	IsGlandFace    bool
+	Score          int
+	Reasons        []string
+	Measurements   map[string]float64
+	ReferenceCases string
+	ExtraContext   string
+}
 
-【腺样体面容诊断标准】
-- 上唇短翘，上翻明显
-- 下颌后缩，颏部发育不足
-- 鼻唇沟变浅或消失
-- 牙列拥挤不齐，前牙开合
-- 张口呼吸，唇肌松弛
-- 面部比例失调（下面高增加）
+// GenerateReport 让 LLM 仅把“已确定的评分结论 + 客观测量值”写成可读的医学描述。
+// 结论（是否腺样体面容 / 等级）由确定性规则给出，LLM 不允许修改，只负责文字表述。
+func (dc *DeepSeekClient) GenerateReport(ctx context.Context, in ReportInput) (string, error) {
+	systemPrompt := `你是一名耳鼻喉科医学报告撰写助手。诊断结论已经由确定性规则根据面部几何测量值给出，你不得修改结论，只能把结论与测量数据组织成专业、客观、易读的中文医学描述。
+要求：
+1. 只依据给出的测量值、评分依据和相似病例统计撰写，不得编造未提供的数据；
+2. 不得提及任何文件名、图片路径、URL、用户ID 等身份信息，需要提到照片时使用“图片1、图片2”这类匿名序号；
+3. 不得给出明确处方或治疗方案，结尾可建议到耳鼻喉科进一步检查确认；
+4. 严格返回 JSON：{"visualizationDescription": "……"}，不要输出其他文字。`
 
-【证据采信优先级（务必遵守）】
-1. 首要证据：下方【客观面部几何测量值】（MediaPipe Face Mesh 提取的真实解剖学测量）。这是可解释的客观硬指标，必须优先采信；其中：
-   - 张口度/口宽比偏大 => 张口呼吸倾向
-   - 面下1/3比例偏大、面宽/面高比偏小 => 长面型（腺样体面容特征）
-   - 鼻唇角偏小、面凸角异常 => 下颌后缩/面型改变
-2. 辅助参考：【视觉特征摘要（EfficientNet-B3 派生）】为模型统计特征，仅作补充，不可单独作为结论依据。
-3. 若提供【多图综合说明】，请重点评估多张照片之间的一致性；当各图关键测量或特征存在明显分歧时，必须明确说明分歧点与最终采信依据，不要简单平均掩盖矛盾。
-
-【输出要求】
-请综合分析后，严格按照以下JSON格式返回结果，不要包含任何其他文字：
-{
-  "isGlandFace": true/false,
-  "level": "轻度"/"中度"/"重度"（如果isGlandFace为false则level为"非腺样体面容"）,
-  "visualizationDescription": "专业的面部特征医学描述，内容要专业且丰富，需结合客观测量值与视觉特征"
-}`
-
-	// 组织客观几何测量值文本
-	measurementText := "（本次未获取到可量化的面部几何测量值，请基于视觉特征判断）"
-	if len(measurements) > 0 {
-		labels := map[string]string{
-			"mouth_aperture_ratio":       "张口度/口宽比",
-			"lower_face_ratio":           "面下1/3比例",
-			"face_width_height_ratio":    "面宽/面高比",
-			"nasolabial_angle_deg":       "鼻唇角(度)",
-			"facial_convexity_angle_deg": "面凸角(度，下颌后缩proxy)",
+	labels := []struct{ key, label, unit string }{
+		{"mouth_aperture_ratio", "张口度/口宽比", ""},
+		{"lower_face_ratio", "面下1/3比例", ""},
+		{"face_width_height_ratio", "面宽/面高比", ""},
+		{"nasolabial_angle_deg", "鼻唇角", "°"},
+		{"facial_convexity_angle_deg", "面凸角", "°"},
+		{"chin_depth_ratio", "颏部相对深度比", ""},
+		{"face_area_ratio", "人脸面积占比", ""},
+		{"yaw_deg", "头部左右偏转角", "°"},
+		{"pitch_deg", "头部俯仰角", "°"},
+	}
+	var mb strings.Builder
+	for _, l := range labels {
+		if v, ok := in.Measurements[l.key]; ok {
+			mb.WriteString(fmt.Sprintf("- %s: %.4f%s\n", l.label, v, l.unit))
 		}
-		var sb strings.Builder
-		sb.WriteString("面部几何测量值（由 MediaPipe Face Mesh 提取，客观辅助证据）:\n")
-		for k, v := range measurements {
-			label := labels[k]
-			if label == "" {
-				label = k
+	}
+	// 其余未列出 key 也按字典序输出，保证不丢数据
+	var extras []string
+	for k := range in.Measurements {
+		known := false
+		for _, l := range labels {
+			if l.key == k {
+				known = true
+				break
 			}
-			sb.WriteString(fmt.Sprintf("- %s: %.4f\n", label, v))
 		}
-		measurementText = sb.String()
+		if !known {
+			extras = append(extras, k)
+		}
+	}
+	sort.Strings(extras)
+	for _, k := range extras {
+		mb.WriteString(fmt.Sprintf("- %s: %.4f\n", k, in.Measurements[k]))
+	}
+	if mb.Len() == 0 {
+		mb.WriteString("（无可用测量值）\n")
 	}
 
-	userPrompt := fmt.Sprintf(`请基于以下信息，判断该儿童是否具有腺样体面容特征：
+	var reasonText string
+	if len(in.Reasons) > 0 {
+		reasonText = strings.Join(in.Reasons, "；")
+	} else {
+		reasonText = "各项测量值均在正常参考范围内"
+	}
 
-【相似历史病例参考】
+	userPrompt := fmt.Sprintf(`已确定的诊断结论：
+- 是否腺样体面容：%t
+- 严重程度：%s（规则评分 %d 分，满分 10 分）
+- 评分依据：%s
+
+【客观面部几何测量值（MediaPipe Face Landmarker 提取）】
 %s
-
-【客观面部几何测量值】
+【相似历史病例统计（匿名）】
 %s
-
-【视觉特征摘要（EfficientNet-B3 派生，辅助参考）】
-%s%s
-请结合以上所有信息，以客观几何测量值为首要依据进行综合判断，并严格按照指定JSON格式返回诊断结果。`, referenceCases, measurementText, featureDescription, extraContextBlock(extraContext))
+%s
+请严格按 JSON 输出：{"visualizationDescription": "..."}`, in.IsGlandFace, in.Level, in.Score, reasonText, mb.String(), in.ReferenceCases, extraContextBlock(in.ExtraContext))
 
 	messages := []DeepSeekMessage{
 		{Role: "system", Content: systemPrompt},
@@ -192,41 +201,29 @@ func (dc *DeepSeekClient) Diagnose(ctx context.Context, featureDescription strin
 
 	resp, err := dc.ChatCompletion(ctx, messages)
 	if err != nil {
-		return nil, err
-	}
-
-	if len(resp.Choices) == 0 {
-		return nil, fmt.Errorf("API返回为空")
-	}
-
-	content := resp.Choices[0].Message.Content
-
-	// 解析JSON结果
-	var result DiagnosisAIResult
-	if err := json.Unmarshal([]byte(content), &result); err != nil {
-		// 尝试从markdown代码块中提取JSON
-		jsonStr := extractJSON(content)
-		if jsonStr == "" {
-			return nil, fmt.Errorf("无法解析诊断结果: %s", content)
-		}
-		if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
-			return nil, fmt.Errorf("JSON解析失败: %w, content=%s", err, content)
-		}
-	}
-
-	return &result, nil
-}
-
-// Chat 对话补全（用于AI助手）
-func (dc *DeepSeekClient) Chat(ctx context.Context, messages []DeepSeekMessage) (string, error) {
-	resp, err := dc.ChatCompletion(ctx, messages)
-	if err != nil {
 		return "", err
 	}
 	if len(resp.Choices) == 0 {
 		return "", fmt.Errorf("API返回为空")
 	}
-	return resp.Choices[0].Message.Content, nil
+	content := resp.Choices[0].Message.Content
+
+	var parsed struct {
+		VisualizationDescription string `json:"visualizationDescription"`
+	}
+	if err := json.Unmarshal([]byte(content), &parsed); err != nil {
+		jsonStr := extractJSON(content)
+		if jsonStr == "" {
+			return "", fmt.Errorf("无法解析报告JSON: %s", content)
+		}
+		if err := json.Unmarshal([]byte(jsonStr), &parsed); err != nil {
+			return "", fmt.Errorf("JSON解析失败: %w", err)
+		}
+	}
+	if strings.TrimSpace(parsed.VisualizationDescription) == "" {
+		return "", fmt.Errorf("报告描述为空")
+	}
+	return strings.TrimSpace(parsed.VisualizationDescription), nil
 }
 
 // extraContextBlock 将多图综合说明包裹为提示词段落；为空时返回空串。

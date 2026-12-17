@@ -113,39 +113,21 @@ func RegisterRoutes(server *rest.Server, ctx *svc.ServiceContext) {
 				Path:    "/statistics/detail",
 				Handler: StatisticsDetailHandler(ctx),
 			},
-			// 对话
-			{
-				Method:  http.MethodPost,
-				Path:    "/conversation/create",
-				Handler: CreateConversationHandler(ctx),
-			},
-			{
-				Method:  http.MethodPost,
-				Path:    "/conversation/send",
-				Handler: SendConversationHandler(ctx),
-			},
-			{
-				Method:  http.MethodGet,
-				Path:    "/conversation/list",
-				Handler: ListConversationsHandler(ctx),
-			},
-			{
-				Method:  http.MethodGet,
-				Path:    "/conversation/messages",
-				Handler: GetMessagesHandler(ctx),
-			},
-			{
-				Method:  http.MethodDelete,
-				Path:    "/conversation/:id",
-				Handler: DeleteConversationHandler(ctx),
-			},
-		}...),
+			}...),
 	)
 
-	// 静态文件服务（上传的文件）
-	server.AddRoute(rest.Route{
-		Method:  http.MethodGet,
-		Path:    "/uploads/:file",
-		Handler: StaticFileHandler(ctx),
+	// 图片文件访问（handler 内部校验 JWT：Authorization 头或 ?token= 查询参数；
+	// 新文件位于 u_<userID>/ 下，仅本人可访问）
+	server.AddRoutes([]rest.Route{
+		{
+			Method:  http.MethodGet,
+			Path:    "/uploads/:a/:b/:c",
+			Handler: StaticFileHandler(ctx),
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/uploads/:a/:b/:c/:d",
+			Handler: StaticFileHandler(ctx),
+		},
 	})
 }

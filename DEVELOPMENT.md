@@ -1,5 +1,12 @@
 # AI腺样体面容检测系统 - 开发文档
 
+> **⚠️ 架构更新说明（本文档下方部分章节为旧版描述，以本节与根目录 README.md 为准）**
+>
+> 1. **AI 对话已移除**：删除 `conversation`/`message` 表、网关 `/conversation/*` 路由、`ChatAssistant.vue` 与 DeepSeek 对话客户端。
+> 2. **消息队列/Outbox 已移除**：不再使用 RabbitMQ、`outbox_message` 表、死信队列；诊断服务改为进程内工作池（`diagnosis/internal/worker/`，默认 2 worker），提交时只写 `diagnosis_task` 并入队，启动扫描 `pending/processing` 恢复，超时 5 分钟按乐观锁重抢占，`diagnosis_result.task_id` 唯一保证幂等。
+> 3. **隐私加固**：图片仅存本机 `uploads/u_<用户ID>/YYYY/MM/uuid.jpg|png`，上传解码重编码剥离 EXIF；网关 `/uploads/**` 需 JWT（头或 `?token=`）并校验归属；DeepSeek 只接收规则结论+匿名测量值+匿名参考病例，不接收图片/路径/用户信息；密钥支持环境变量 `DEEPSEEK_API_KEY`、`JWT_SECRET`、`MYSQL_DSN`。
+> 4. **视觉与诊断升级**：MediaPipe Tasks FaceLandmarker（478 点 + 姿态/清晰度质量门控）+ ArcFace 512 维（`diagnosis_features_v2` 集合）；`common/pkg/scoring.go` 规则评分是判定结论的唯一来源，LLM 仅润色报告文字，无 Key 或失败时用模板兜底；不再有 Mock 特征回退。
+
 ## 目录
 
 1. [项目概述](#1-项目概述)

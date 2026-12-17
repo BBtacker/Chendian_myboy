@@ -71,6 +71,8 @@ message GetTaskStatusResp {
   int32 status = 3;
   int32 retry_count = 4;
   string error_message = 5;
+  // 任务完成时对应的诊断结果 ID（0 表示尚未生成），网关据此精确拉取结果
+  int64 result_id = 6;
 }
 
 message ListResultsReq {

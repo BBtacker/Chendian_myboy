@@ -1,6 +1,8 @@
 package svc
 
 import (
+	"os"
+
 	"faceTest/backend/common/pkg"
 	"faceTest/backend/report/internal/config"
 
@@ -21,6 +23,9 @@ type ServiceContext struct {
 
 // NewServiceContext 创建报告服务上下文
 func NewServiceContext(c config.Config) *ServiceContext {
+	if v := os.Getenv("MYSQL_DSN"); v != "" {
+		c.MySQL.DataSource = v
+	}
 	db, err := gorm.Open(mysql.Open(c.MySQL.DataSource), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
 	})

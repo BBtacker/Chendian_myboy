@@ -14,22 +14,13 @@ type Config struct {
 	DiagnosisRpc zrpc.RpcClientConf
 	ReportRpc    zrpc.RpcClientConf
 
-	MySQL struct {
-		DataSource string
-	}
-
 	Upload struct {
 		BasePath string
 		BaseURL  string
 	}
 
-	DeepSeek struct {
-		APIKey string
-		Model  string `json:",default=deepseek-chat"`
-	}
-
 	JWT struct {
-		Secret string // 与 auth 服务保持一致，用于校验请求 Token
+		Secret string // 与 auth 服务保持一致，用于校验请求 Token（可用环境变量 JWT_SECRET 覆盖）
 	}
 
 	Redis struct {

@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	"faceTest/backend/diagnosis/internal/config"
-	"faceTest/backend/diagnosis/internal/consumer"
 	"faceTest/backend/diagnosis/internal/server"
 	"faceTest/backend/diagnosis/internal/svc"
+	"faceTest/backend/diagnosis/internal/worker"
 	diagnosispb "faceTest/backend/proto/diagnosis"
 
 	"github.com/zeromicro/go-zero/core/conf"
@@ -27,6 +27,13 @@ func main() {
 
 	ctx := svc.NewServiceContext(c)
 
+	// 进程内诊断工作池（替代原 RabbitMQ + Outbox + 死信队列）
+	// 启动时自动恢复 pending / 超时 processing 的任务
+	diagWorker := worker.NewWorker(ctx)
+	ctx.Enqueuer = diagWorker
+	diagWorker.Start()
+	defer diagWorker.Stop()
+
 	s := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
 		diagnosispb.RegisterDiagnosisServer(grpcServer, server.NewDiagnosisServer(ctx))
 
@@ -36,17 +43,13 @@ func main() {
 	})
 	defer s.Stop()
 
-	// 启动诊断消息消费者（Outbox中继 + RabbitMQ + 死信队列）
-	diagConsumer := consumer.NewDiagnosisConsumer(ctx)
-	diagConsumer.Start()
-	defer diagConsumer.Stop()
-
 	s.AddOptions(grpc.MaxRecvMsgSize(10 * 1024 * 1024))
 
 	fmt.Printf("诊断服务启动中...\n")
 	fmt.Printf("监听地址: %s\n", c.ListenOn)
-	fmt.Printf("RabbitMQ队列: %s\n", c.RabbitMQ.Queue)
-	fmt.Printf("DeepSeek模型: %s\n", c.DeepSeek.Model)
+	fmt.Printf("任务工作池: %d 并发（进程内队列 + 任务表恢复）\n", c.Diagnosis.Workers)
+	fmt.Printf("特征服务: %s (enabled=%v)\n", c.FeatureExtractor.URL, c.FeatureExtractor.Enabled)
+	fmt.Printf("LLM模型: %s (apiKey已配置=%v)\n", c.DeepSeek.Model, c.DeepSeek.APIKey != "")
 
 	s.Start()
 }

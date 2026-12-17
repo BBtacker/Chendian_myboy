@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>faceTest 项目面试全流程白板讲解手册</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --blue-bg:#eff6ff;
+    --teal:#0d9488; --teal-bg:#f0fdfa;
+    --amber:#d97706; --amber-bg:#fffbeb;
+    --rose:#e11d48; --rose-bg:#fff1f2;
+    --violet:#4f46e5; --violet-bg:#eef2ff;
+    --green:#16a34a; --green-bg:#f0fdf4;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:#f1f5f9; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    font-size:15px; line-height:1.8;
+  }
+  code{
+    font-family:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+    font-size:0.9em; background:#f1f5f9; border:1px solid #e2e8f0;
+    padding:1px 5px; border-radius:5px; color:#1e293b;
+  }
+  strong{color:#0f172a}
+  a{color:var(--blue);text-decoration:none}
+
+  /* ---------- 顶部导航 ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:50;
+    background:rgba(15,23,42,.94); backdrop-filter:blur(10px);
+    color:#fff; box-shadow:0 4px 20px rgba(15,23,42,.18);
+  }
+  .topbar-inner{
+    max-width:1180px; margin:0 auto; padding:10px 18px;
+    display:flex; align-items:center; gap:14px;
+  }
+  .brand{font-weight:700; font-size:14px; white-space:nowrap; letter-spacing:.5px}
+  .brand span{color:#7dd3fc}
+  .nav{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav a{
+    color:#cbd5e1; font-size:12.5px; white-space:nowrap;
+    padding:5px 10px; border-radius:999px; transition:.15s;
+  }
+  .nav a:hover{background:rgba(255,255,255,.12); color:#fff}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    background:
+      linear-gradient(rgba(15,23,42,.92),rgba(15,23,42,.96)),
+      repeating-linear-gradient(0deg,rgba(148,163,184,.18) 0 1px,transparent 1px 28px),
+      repeating-linear-gradient(90deg,rgba(148,163,184,.18) 0 1px,transparent 1px 28px),
+      #0f172a;
+    color:#e2e8f0; padding:46px 18px 40px;
+  }
+  .hero-inner{max-width:1120px;margin:0 auto}
+  .hero-kicker{display:inline-block;font-size:12px;letter-spacing:2px;color:#7dd3fc;border:1px solid rgba(125,211,252,.4);padding:3px 12px;border-radius:999px;margin-bottom:14px}
+  .hero h1{margin:0 0 12px;font-size:34px;line-height:1.3;color:#fff;letter-spacing:1px}
+  .hero p{margin:0;max-width:820px;color:#cbd5e1;font-size:15px}
+  .hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .hero-tags span{font-size:12px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#e2e8f0}
+  .hero-tags span.i{font-family:ui-monospace,Consolas,monospace;color:#93c5fd}
+
+  /* ---------- Layout ---------- */
+  .wrap{max-width:1120px;margin:0 auto;padding:26px 18px 80px}
+  section{
+    background:#fff; border:1px solid var(--line); border-radius:18px;
+    padding:28px 30px 30px; margin-bottom:26px;
+    box-shadow:0 6px 22px rgba(15,23,42,.05);
+    scroll-margin-top:70px;
+  }
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .sec-no{
+    flex:none; width:34px;height:34px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--ink);color:#fff;font-weight:700;font-size:14px;
+    font-family:ui-monospace,Consolas,monospace;
+  }
+  h2{margin:0;font-size:22px;letter-spacing:.5px}
+  h3{font-size:16.5px;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--blue);line-height:1.4}
+  h4{font-size:14.5px;margin:18px 0 8px;color:#1e293b}
+  .lead{color:var(--muted);margin:0 0 16px;font-size:14.5px}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0 10px;padding-left:22px}
+  li{margin:5px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media (max-width:820px){
+    .grid2,.grid3,.grid4{grid-template-columns:1fr}
+    section{padding:20px 16px}
+    .hero h1{font-size:26px}
+  }
+
+  /* ---------- Cards ---------- */
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+  .card h4{margin:0 0 6px}
+  .card p{font-size:13.5px;color:#334155;margin:4px 0}
+  .card.blue{background:var(--blue-bg);border-color:#bfdbfe}
+  .card.teal{background:var(--teal-bg);border-color:#99f6e4}
+  .card.amber{background:var(--amber-bg);border-color:#fde68a}
+  .card.rose{background:var(--rose-bg);border-color:#fecdd3}
+  .card.violet{background:var(--violet-bg);border-color:#c7d2fe}
+  .card.green{background:var(--green-bg);border-color:#bbf7d0}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:#f8fafc;color:#475569;margin-right:4px;font-family:ui-monospace,Consolas,monospace}
+  .tag.b{background:var(--blue-bg);border-color:#bfdbfe;color:#1d4ed8}
+  .tag.t{background:var(--teal-bg);border-color:#99f6e4;color:#0f766e}
+  .tag.a{background:var(--amber-bg);border-color:#fde68a;color:#b45309}
+  .tag.r{background:var(--rose-bg);border-color:#fecdd3;color:#be123c}
+  .tag.v{background:var(--violet-bg);border-color:#c7d2fe;color:#4338ca}
+
+  .why{
+    border-left:4px solid var(--blue); background:var(--blue-bg);
+    border-radius:0 10px 10px 0; padding:10px 14px; margin:12px 0; font-size:13.8px;
+  }
+  .why b{color:#1d4ed8}
+  .warn{
+    border-left:4px solid var(--amber); background:var(--amber-bg);
+    border-radius:0 10px 10px 0; padding:10px 14px; margin:12px 0; font-size:13.8px;
+  }
+  .warn b{color:#b45309}
+  .privacy{
+    border-left:4px solid var(--rose); background:var(--rose-bg);
+    border-radius:0 10px 10px 0; padding:10px 14px; margin:12px 0; font-size:13.8px;
+  }
+  .privacy b{color:#be123c}
+  .say{
+    border:1px dashed #94a3b8; border-radius:10px; padding:10px 14px;
+    background:#f8fafc; font-size:13.8px; color:#334155; margin:10px 0;
+  }
+  .say::before{content:"口播示例 ";font-size:11px;font-weight:700;color:#64748b;letter-spacing:1px}
+
+  /* ---------- Diagram ---------- */
+  .diagram{
+    margin:16px 0 8px; padding:14px 10px 10px; border-radius:14px;
+    border:1px solid #dbe3ee;
+    background-color:#fbfdff;
+    background-image:
+      linear-gradient(rgba(148,163,184,.10) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(148,163,184,.10) 1px,transparent 1px);
+    background-size:22px 22px;
+    overflow-x:auto;
+  }
+  .diagram svg{display:block;width:100%;height:auto;min-width:760px}
+  .cap{font-size:12.5px;color:var(--muted);text-align:center;margin:4px 0 0}
+  .cap b{color:#334155}
+
+  /* SVG 统一样式 */
+  svg text{font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;fill:#0f172a}
+  svg .t{font-size:13px;font-weight:600}
+  svg .ts{font-size:11px;fill:#475569}
+  svg .tm{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;fill:#1d4ed8}
+  svg .tmr{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;fill:#be123c}
+  svg .tw{font-size:12px;font-weight:700;fill:#fff}
+  svg .lbl{font-size:10.5px;fill:#475569}
+  svg .box{fill:#fff;stroke:#94a3b8;stroke-width:1.5}
+  svg .b-blue{fill:#eff6ff;stroke:#3b82f6}
+  svg .b-violet{fill:#eef2ff;stroke:#6366f1}
+  svg .b-teal{fill:#f0fdfa;stroke:#14b8a6}
+  svg .b-amber{fill:#fffbeb;stroke:#f59e0b}
+  svg .b-rose{fill:#fff1f2;stroke:#fb7185}
+  svg .b-green{fill:#f0fdf4;stroke:#22c55e}
+  svg .b-dark{fill:#0f172a;stroke:#0f172a}
+  svg .b-gray{fill:#f8fafc;stroke:#cbd5e1}
+  svg .flow{stroke:#475569;stroke-width:1.6;fill:none;marker-end:url(#ah)}
+  svg .flow-b{stroke:#2563eb;stroke-width:1.6;fill:none;marker-end:url(#ahb)}
+  svg .flow-r{stroke:#e11d48;stroke-width:1.6;fill:none;marker-end:url(#ahr);stroke-dasharray:6 4}
+  svg .flow-g{stroke:#16a34a;stroke-width:1.6;fill:none;marker-end:url(#ahg)}
+  svg .flow-a{stroke:#d97706;stroke-width:1.6;fill:none;marker-end:url(#aha)}
+  svg .dash{stroke:#94a3b8;stroke-width:1.3;fill:none;stroke-dasharray:5 4}
+  svg .dash-r{stroke:#fb7185;stroke-width:1.4;fill:none;stroke-dasharray:6 4}
+  svg .life{stroke:#cbd5e1;stroke-width:1.4;stroke-dasharray:4 4}
+  svg .boundary{fill:rgba(240,253,250,.45);stroke:#5eead4;stroke-width:1.5;stroke-dasharray:8 5}
+  svg .priv-boundary{fill:rgba(255,241,242,.35);stroke:#fb7185;stroke-width:1.5;stroke-dasharray:8 5}
+  svg .badge{fill:#0f172a}
+  svg .badge-b{fill:#2563eb}
+  svg .badge-t{fill:#0d9488}
+
+  /* ---------- Tables ---------- */
+  .tbl-wrap{overflow-x:auto;margin:12px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.2px;min-width:640px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-weight:700;color:#334155;white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfdff}
+  td code{white-space:nowrap}
+
+  /* ---------- Accordion Q&A ---------- */
+  details{
+    border:1px solid var(--line);border-radius:12px;padding:0 16px;margin:10px 0;background:#fff;
+    transition:.2s;
+  }
+  details[open]{border-color:#bfdbfe;background:#fbfdff;box-shadow:0 3px 12px rgba(37,99,235,.06)}
+  summary{
+    cursor:pointer;padding:12px 2px;font-weight:600;font-size:14px;list-style:none;
+    display:flex;align-items:flex-start;gap:8px;
+  }
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"Q";flex:none;width:20px;height:20px;border-radius:6px;background:var(--blue);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Consolas,monospace;margin-top:3px}
+  details .ans{padding:0 2px 14px 28px;font-size:13.8px;color:#334155}
+  details .ans p{margin:6px 0}
+
+  /* ---------- Script ---------- */
+  .script{
+    background:#0f172a;color:#e2e8f0;border-radius:14px;padding:18px 20px;margin:12px 0;
+    font-size:13.8px;line-height:1.9;
+  }
+  .script b{color:#7dd3fc}
+  .script .step{color:#fbbf24;font-weight:700}
+  .script p{margin:8px 0}
+
+  .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .pill{font-size:12.5px;padding:4px 12px;border-radius:999px;background:#f1f5f9;border:1px solid var(--line);color:#334155}
+  .pill b{color:#1d4ed8}
+  .divider{height:1px;background:var(--line);margin:22px 0}
+
+  @media print{
+    body{background:#fff;font-size:12px}
+    .topbar{display:none}
+    .hero{background:#0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    section{box-shadow:none;border:none;page-break-inside:auto;padding:10px 0}
+    .diagram{page-break-inside:avoid}
+    details{page-break-inside:avoid}
+    details .ans{display:block}
+  }
+</style>
+</head>
+<body>
+
+<!-- 全局 SVG 箭头定义 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ahr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">faceTest · <span>面试白板手册</span></div>
+    <nav class="nav">
+      <a href="#s0">怎么讲</a>
+      <a href="#s1">总架构</a>
+      <a href="#s2">全链路时序</a>
+      <a href="#s3">前端</a>
+      <a href="#s4">网关</a>
+      <a href="#s5">认证</a>
+      <a href="#s6">上传存储</a>
+      <a href="#s7">工作池</a>
+      <a href="#s8">诊断流水线</a>
+      <a href="#s9">特征提取</a>
+      <a href="#s10">多图融合</a>
+      <a href="#s11">评分与LLM</a>
+      <a href="#s12">RAG</a>
+      <a href="#s13">数据库</a>
+      <a href="#s14">部署拓扑</a>
+      <a href="#s15">安全隐私</a>
+      <a href="#s16">函数速查</a>
+      <a href="#s17">选型为什么</a>
+      <a href="#s18">高频追问</a>
+      <a href="#s19">口播稿</a>
+      <a href="#s20">亮点与局限</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-kicker">INTERVIEW WHITEBOARD PLAYBOOK</div>
+    <h1>faceTest 项目全流程白板讲解手册</h1>
+    <p>从浏览器点击「开始分析」，到图片落盘、队列调度、视觉推理、规则定级、向量检索、LLM 润色、结果入库、前端渲染——每一步画什么图、说什么话、提哪些函数、为什么这么设计，全部按面试讲述顺序整理好。</p>
+    <div class="hero-tags">
+      <span>Vue 3 + Vite</span><span>go-zero rest / zrpc</span><span>etcd</span><span>GORM</span>
+      <span>MySQL 8</span><span>Redis Lua</span><span>Milvus</span>
+      <span class="i">MediaPipe FaceLandmarker</span><span class="i">ArcFace 512-d</span><span>FastAPI</span>
+      <span class="i">DeepSeek（仅润色文本）</span><span>进程内工作池</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ============ S0 怎么讲 ============ -->
+<section id="s0">
+  <div class="sec-head"><div class="sec-no">00</div><h2>先看这页：白板的讲述顺序与节奏</h2></div>
+  <p class="lead">面试官让你「画一下这个项目」，最忌讳一上来就扎进某个函数。正确节奏是 <b>总 → 分 → 深 → 收</b>：先画一张总图占住白板左上角，再沿着一条请求走完，最后挑 2–3 个亮点深入。</p>
+
+  <div class="grid2">
+    <div class="card blue">
+      <h4>① 5 分钟版（只画 3 张图）</h4>
+      <p><b>图 1 总架构</b>：浏览器 → 网关 → 4 个 gRPC 微服务 → MySQL/Redis/Milvus/本地磁盘，旁边挂 Python 特征服务。</p>
+      <p><b>图 2 诊断主链路</b>：上传 → 写 task → 进程内队列 → worker → 特征提取 → 规则评分 → LLM 润色 → 入库 → 轮询返回。</p>
+      <p><b>图 3 隐私边界</b>：图片只在本机，外发的只有 anonymous JSON 文本。</p>
+      <p>收尾一句话："这个项目最值钱的设计，是把<strong>判定</strong>交给可解释的规则，把<strong>表达</strong>交给 LLM，把<strong>图片</strong>关在本地。"</p>
+    </div>
+    <div class="card teal">
+      <h4>② 15 分钟版（展开顺序）</h4>
+      <p><b>0–2 min</b> 业务背景 + 一张总架构图（第 1 节）。</p>
+      <p><b>2–6 min</b> 跟着一次 analyzeMulti 请求走完全链路时序（第 2 节），穿插网关 JWT、限流、上传去 EXIF。</p>
+      <p><b>6–10 min</b> 诊断服务：任务状态机 + 进程内工作池 + 7 步流水线（第 7、8 节）。</p>
+      <p><b>10–13 min</b> 视觉与决策：MediaPipe 质量门控 + ArcFace + 多图平均 + 规则评分 + RAG（第 9–12 节）。</p>
+      <p><b>13–15 min</b> 数据库设计、隐私设计、选型取舍（为什么删掉 MQ/Outbox）、局限与演进（第 13、15、17、20 节）。</p>
+    </div>
+  </div>
+
+  <h3>白板分区建议（横屏白板）</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 1080 300" role="img" aria-label="白板布局分区示意">
+      <rect x="10" y="10" width="1060" height="280" rx="14" class="box b-gray"/>
+      <text x="28" y="36" class="t">白板分区：讲的时候手往哪放</text>
+      <!-- 左 -->
+      <rect x="28" y="54" width="280" height="210" rx="12" class="box b-blue"/>
+      <text x="44" y="80" class="t">左上：总架构图</text>
+      <text x="44" y="102" class="ts">客户端 → 网关 → 微服务 → 存储</text>
+      <text x="44" y="122" class="ts">旁边留空给 Python 特征服务</text>
+      <text x="44" y="142" class="ts">和「公网 DeepSeek」边界</text>
+      <text x="44" y="180" class="tm">画完不要擦，后面一直指</text>
+      <text x="44" y="200" class="ts">每次讲到某组件，回头指一下</text>
+      <text x="44" y="220" class="ts">它在总图里的位置</text>
+      <!-- 中 -->
+      <rect x="326" y="54" width="400" height="210" rx="12" class="box b-violet"/>
+      <text x="342" y="80" class="t">中上：一次请求的时序/流程</text>
+      <text x="342" y="104" class="ts">① 前端提交 → ② 网关鉴权 → ③ 上传去 EXIF</text>
+      <text x="342" y="126" class="ts">④ 写 task(pending) 入队 → ⑤ worker 抢占</text>
+      <text x="342" y="148" class="ts">⑥ 特征提取/质量门控 → ⑦ RAG → ⑧ 规则评分</text>
+      <text x="342" y="170" class="ts">⑨ LLM 润色 → ⑩ 写结果 → ⑪ 轮询返回</text>
+      <text x="342" y="200" class="tm">边画边标函数名和表名</text>
+      <text x="342" y="222" class="ts">这是整场面试的主线，其他内容都挂在这条线上</text>
+      <!-- 右 -->
+      <rect x="744" y="54" width="226" height="210" rx="12" class="box b-rose"/>
+      <text x="760" y="80" class="t">右侧：深入区（按需）</text>
+      <text x="760" y="104" class="ts">· 状态机（pending/processing…）</text>
+      <text x="760" y="126" class="ts">· 乐观锁 SQL</text>
+      <text x="760" y="148" class="ts">· Redis Lua 限流脚本</text>
+      <text x="760" y="170" class="ts">· 隐私边界红框</text>
+      <text x="760" y="192" class="ts">· 为什么删掉 MQ/Outbox</text>
+      <text x="760" y="222" class="tm">面试官追问哪块就画哪块</text>
+      <!-- 底部箭头 -->
+      <path d="M 308 158 L 322 158" class="flow"/>
+      <path d="M 726 158 L 740 158" class="flow"/>
+      <text x="540" y="282" class="lbl" text-anchor="middle">顺序：先总图占位 → 再沿主链路展开 → 最后按追问进入右侧细节区</text>
+    </svg>
+    <p class="cap"><b>图 0-1</b> 白板空间分配：总图永远保留，时序图居中，细节图放右侧</p>
+  </div>
+</section>
+
+<!-- ============ S1 总架构 ============ -->
+<section id="s1">
+  <div class="sec-head"><div class="sec-no">01</div><h2>一张总图看全系统（先画这张）</h2></div>
+  <p class="lead">一句话定位：<b>面向儿童腺样体面容筛查的隐私优先 Web 诊断系统</b>。Vue 3 前端 → go-zero 网关 → 四个 gRPC 微服务（认证、上传、诊断、报告）→ MySQL / Redis / Milvus / etcd / 本地磁盘；另有一个独立的 Python 视觉特征服务，只做本地推理。图片全程不出私有边界，云端 DeepSeek 只接收匿名文字。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 760" role="img" aria-label="总体架构图">
+      <!-- 私有边界 -->
+      <rect x="10" y="10" width="828" height="736" rx="18" class="boundary"/>
+      <text x="28" y="34" class="t" style="fill:#0f766e">本地 / 私有部署边界（图片、特征、数据库都在里面）</text>
+
+      <!-- 前端 -->
+      <rect x="250" y="48" width="340" height="62" rx="12" class="box b-blue"/>
+      <text x="420" y="74" class="t" text-anchor="middle">浏览器端 Vue 3 + Element Plus (:5174)</text>
+      <text x="420" y="95" class="ts" text-anchor="middle">FaceAnalysis · TestResult · Statistics · UserProfile</text>
+      <path d="M 420 110 L 420 140" class="flow-b"/>
+      <text x="432" y="130" class="lbl">HTTP /api（Vite 代理）+ Authorization: JWT</text>
+
+      <!-- 网关 -->
+      <rect x="120" y="142" width="600" height="86" rx="12" class="box b-violet"/>
+      <text x="420" y="165" class="t" text-anchor="middle">API 网关 gateway（:8080，go-zero rest）</text>
+      <rect x="138" y="177" width="128" height="36" rx="7" class="box"/>
+      <text x="202" y="199" class="ts" text-anchor="middle">AuthMiddleware 验 JWT</text>
+      <rect x="276" y="177" width="138" height="36" rx="7" class="box"/>
+      <text x="345" y="199" class="ts" text-anchor="middle">Handler 参数/业务编排</text>
+      <rect x="424" y="177" width="132" height="36" rx="7" class="box"/>
+      <text x="490" y="199" class="ts" text-anchor="middle">gRPC Client 调服务</text>
+      <rect x="566" y="177" width="140" height="36" rx="7" class="box"/>
+      <text x="636" y="199" class="ts" text-anchor="middle">/uploads 鉴权静态文件</text>
+      <text x="420" y="248" class="lbl" text-anchor="middle">轮询 GetTaskStatus（每 2s）· CORS · 统一 JSON 包装 {code,msg,data}</text>
+
+      <!-- 到四个服务 -->
+      <path d="M 100 300 L 100 252 L 300 252 L 300 228" class="flow-b"/>
+      <path d="M 270 300 L 270 252 L 420 252 L 420 228" class="flow-b"/>
+      <path d="M 450 300 L 450 252 L 540 252 L 540 228" class="flow-b"/>
+      <path d="M 624 300 L 624 252 L 660 252 L 660 228" class="flow-b"/>
+
+      <!-- 服务 -->
+      <rect x="24" y="302" width="156" height="96" rx="12" class="box b-teal"/>
+      <text x="102" y="326" class="t" text-anchor="middle">auth :8081</text>
+      <text x="102" y="346" class="ts" text-anchor="middle">登录/注册/用户/头像</text>
+      <text x="102" y="364" class="ts" text-anchor="middle">bcrypt · JWT 签发</text>
+      <text x="102" y="384" class="tm" text-anchor="middle">gRPC auth.rpc</text>
+
+      <rect x="198" y="302" width="156" height="96" rx="12" class="box b-teal"/>
+      <text x="276" y="326" class="t" text-anchor="middle">upload :8082</text>
+      <text x="276" y="346" class="ts" text-anchor="middle">图片落盘/去 EXIF</text>
+      <text x="276" y="364" class="ts" text-anchor="middle">u_&lt;uid&gt;/年/月/uuid</text>
+      <text x="276" y="384" class="tm" text-anchor="middle">gRPC upload.rpc</text>
+
+      <rect x="372" y="302" width="156" height="96" rx="12" class="box b-amber"/>
+      <text x="450" y="322" class="t" text-anchor="middle">diagnosis :8083</text>
+      <text x="450" y="340" class="ts" text-anchor="middle">提交任务/结果 CRUD/统计</text>
+      <rect x="382" y="348" width="136" height="24" rx="6" class="box b-violet"/>
+      <text x="450" y="364" class="tm" text-anchor="middle">进程内工作池 2 workers</text>
+      <text x="450" y="388" class="tm" text-anchor="middle">gRPC diagnosis.rpc</text>
+
+      <rect x="546" y="302" width="156" height="96" rx="12" class="box b-teal"/>
+      <text x="624" y="326" class="t" text-anchor="middle">report :8084</text>
+      <text x="624" y="346" class="ts" text-anchor="middle">Excel 导出 excelize</text>
+      <text x="624" y="364" class="ts" text-anchor="middle">HTML/PDF 报告</text>
+      <text x="624" y="384" class="tm" text-anchor="middle">gRPC report.rpc</text>
+
+      <!-- 特征服务 -->
+      <rect x="352" y="452" width="220" height="86" rx="12" class="box b-blue"/>
+      <text x="462" y="476" class="t" text-anchor="middle">feature_extractor :8085</text>
+      <text x="462" y="496" class="ts" text-anchor="middle">FastAPI · MediaPipe FaceLandmarker</text>
+      <text x="462" y="514" class="ts" text-anchor="middle">+ ArcFace ONNX 512 维</text>
+      <text x="462" y="531" class="tm" text-anchor="middle">POST /extract（HTTP，纯本地）</text>
+      <path d="M 450 398 L 450 448" class="flow"/>
+      <text x="462" y="428" class="lbl">worker 调 Extract(fullPath)</text>
+
+      <!-- etcd 总线 -->
+      <rect x="24" y="452" width="156" height="60" rx="10" class="box b-gray"/>
+      <text x="102" y="476" class="t" text-anchor="middle">etcd :2379</text>
+      <text x="102" y="495" class="ts" text-anchor="middle">服务注册 / 发现</text>
+      <path d="M 102 452 L 102 400" class="dash"/>
+      <text x="112" y="444" class="lbl">key: auth.rpc / upload.rpc …</text>
+
+      <!-- 存储 -->
+      <rect x="24" y="606" width="150" height="92" rx="12" class="box b-green"/>
+      <text x="99" y="628" class="t" text-anchor="middle">MySQL 8 :3307</text>
+      <text x="99" y="648" class="ts" text-anchor="middle">user / diagnosis_task</text>
+      <text x="99" y="664" class="ts" text-anchor="middle">diagnosis_result</text>
+      <text x="99" y="680" class="ts" text-anchor="middle">diagnosis_cache</text>
+
+      <rect x="186" y="606" width="140" height="92" rx="12" class="box b-rose"/>
+      <text x="256" y="628" class="t" text-anchor="middle">Redis 7 :6380</text>
+      <text x="256" y="648" class="ts" text-anchor="middle">滑动窗口限流</text>
+      <text x="256" y="664" class="ts" text-anchor="middle">Lua 脚本原子计数</text>
+      <text x="256" y="680" class="ts" text-anchor="middle">故障 fail-open</text>
+
+      <rect x="338" y="606" width="150" height="92" rx="12" class="box b-violet"/>
+      <text x="413" y="628" class="t" text-anchor="middle">Milvus :19530</text>
+      <text x="413" y="648" class="ts" text-anchor="middle">diagnosis_features_v2</text>
+      <text x="413" y="664" class="ts" text-anchor="middle">512 维 · IP 内积</text>
+      <text x="413" y="680" class="ts" text-anchor="middle">IVF_FLAT · Top5 RAG</text>
+
+      <rect x="500" y="606" width="150" height="92" rx="12" class="box b-amber"/>
+      <text x="575" y="628" class="t" text-anchor="middle">本地磁盘 uploads/</text>
+      <text x="575" y="648" class="ts" text-anchor="middle">u_&lt;userID&gt;/YYYY/MM/</text>
+      <text x="575" y="664" class="ts" text-anchor="middle">&lt;uuid&gt;.jpg / .png</text>
+      <text x="575" y="680" class="ts" text-anchor="middle">重编码剥离 EXIF</text>
+
+      <rect x="662" y="606" width="158" height="92" rx="12" class="box b-gray"/>
+      <text x="741" y="628" class="t" text-anchor="middle">Worker 本地状态</text>
+      <text x="741" y="648" class="ts" text-anchor="middle">chan uint64 容量 128</text>
+      <text x="741" y="664" class="ts" text-anchor="middle">启动/每 15s 恢复扫描</text>
+      <text x="741" y="680" class="ts" text-anchor="middle">乐观锁 version 抢占</text>
+
+      <!-- 连线：auth/upload/diag/report 到存储 -->
+      <path d="M 102 398 L 102 602" class="flow"/>
+      <path d="M 276 398 L 276 530 L 256 530 L 256 602" class="flow"/>
+      <path d="M 276 398 L 276 602" class="flow" style="opacity:.25"/>
+      <path d="M 450 538 L 450 580 L 413 580 L 413 602" class="flow"/>
+      <path d="M 450 398 L 450 446" class="flow" style="opacity:0"/>
+      <path d="M 624 398 L 624 580 L 575 580 L 575 602" class="flow"/>
+      <path d="M 450 398 L 300 580 L 99 580 L 99 602" class="dash"/>
+      <path d="M 450 398 L 450 560 L 256 560 L 256 602" class="flow" style="opacity:0"/>
+      <text x="470" y="574" class="lbl">worker 读写 MySQL / Redis 限流 / Milvus</text>
+
+      <!-- 公网边界与 DeepSeek -->
+      <rect x="854" y="300" width="210" height="150" rx="14" class="priv-boundary"/>
+      <text x="959" y="324" class="t" text-anchor="middle" style="fill:#be123c">公网 · DeepSeek API</text>
+      <text x="959" y="346" class="ts" text-anchor="middle">只做「文字润色」</text>
+      <rect x="872" y="360" width="174" height="76" rx="8" class="box b-rose"/>
+      <text x="959" y="380" class="ts" text-anchor="middle">等级 / 评分 / 命中原因</text>
+      <text x="959" y="397" class="ts" text-anchor="middle">几何测量值</text>
+      <text x="959" y="414" class="ts" text-anchor="middle">匿名参考病例（图片1…）</text>
+      <text x="959" y="432" class="tmr" text-anchor="middle">无图片 · 无路径 · 无身份</text>
+      <path d="M 528 350 L 850 372" class="flow-r"/>
+      <text x="592" y="336" class="lbl" style="fill:#be123c">GenerateReport（匿名 JSON 文本）</text>
+
+      <text x="430" y="736" class="lbl" text-anchor="middle">图例：实线 = 同步调用 / 数据流　虚线 = 注册发现或异步协作　红色虚线 = 唯一出口（纯文本）</text>
+    </svg>
+    <p class="cap"><b>图 1-1</b> 总体架构与隐私边界：所有图片处理都在青色虚线框内完成</p>
+  </div>
+
+  <h3>把这张图背后的技术栈和理由说清楚</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>层</th><th>技术 / 组件</th><th>在系统里干什么</th><th>为什么需要它</th></tr></thead>
+      <tbody>
+        <tr><td>客户端</td><td>Vue 3 + Element Plus + Vite</td><td>登录、上传/拍照、结果展示、历史记录、统计、个人中心</td><td>组件化开发；Vite 代理 <code>/api</code> 到网关，开发期避免跨域；axios 拦截器统一带 token</td></tr>
+        <tr><td>接入层</td><td>go-zero <code>rest</code> 网关 :8080</td><td>路由、JWT 中间件、CORS、接口聚合（上传+诊断+轮询）、静态文件鉴权</td><td>微服务内部是 gRPC，浏览器不能直连；网关做统一入口、鉴权、协议转换和聚合</td></tr>
+        <tr><td>服务间</td><td>gRPC + Protobuf + etcd</td><td>auth / upload / diagnosis / report 之间调用；etcd 做服务注册发现</td><td>强类型契约、二进制高效；服务地址由 etcd 动态发现，不写死 IP</td></tr>
+        <tr><td>数据层</td><td>MySQL 8 + GORM</td><td>用户、诊断任务、诊断结果、诊断参数缓存</td><td>事务与持久化；GORM 简化 CRUD，乐观锁用 <code>version</code> 字段手写条件更新</td></tr>
+        <tr><td>缓存/限流</td><td>Redis 7 + Lua</td><td>按用户滑动窗口限流（诊断 10 次/分钟）</td><td>多实例共享计数；Lua 脚本保证「清理+计数+写入」原子性</td></tr>
+        <tr><td>向量库</td><td>Milvus 2.4</td><td>存 512 维人脸特征，按相似度召回历史病例</td><td>给报告提供相似参考；向量检索用专用向量库比 MySQL 更合适</td></tr>
+        <tr><td>视觉推理</td><td>FastAPI + MediaPipe Tasks + ONNX Runtime</td><td>478 关键点、姿态/清晰度门控、几何测量、ArcFace 512 维</td><td>Python 生态推理最方便；独立进程隔离 CPU 密集计算，方便单独扩容/换模型</td></tr>
+        <tr><td>文本 LLM</td><td>DeepSeek API</td><td>只把规则结论 + 数值写成可读医学描述</td><td>提升报告可读性；不参与判定，未配置 Key 或调用失败可回退模板，系统不依赖它</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="why"><b>面试官视角：</b>你画的不是"技术清单"，而是"职责边界"。网关负责南北向流量，gRPC 服务负责东西向业务，Python 服务负责重计算，存储各司其职。特别强调两点：<b>判定与表达分离</b>（规则定级、LLM 只润色），<b>图片与云端隔离</b>（唯一出口只有匿名文字）。</div>
+</section>
+
+<!-- ============ S2 全链路时序 ============ -->
+<section id="s2">
+  <div class="sec-head"><div class="sec-no">02</div><h2>一次「多图面容分析」的完整旅程（主线时序图）</h2></div>
+  <p class="lead">这是整场面试的<b>主干</b>。建议在白板上从左到右画 6 条生命线，然后按编号一步步画箭头、边画边报函数名。注意两点：网关对外看起来是「一次同步请求」，内部其实是「同步上传 + 异步诊断 + 网关轮询」。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 920" role="img" aria-label="多图分析全链路时序图">
+      <!-- 生命线表头 -->
+      <rect x="20" y="10" width="130" height="40" rx="9" class="box b-blue"/>
+      <text x="85" y="35" class="t" text-anchor="middle">① 前端 Vue</text>
+      <rect x="162" y="10" width="146" height="40" rx="9" class="box b-violet"/>
+      <text x="235" y="35" class="t" text-anchor="middle">② 网关 gateway</text>
+      <rect x="320" y="10" width="128" height="40" rx="9" class="box b-teal"/>
+      <text x="384" y="35" class="t" text-anchor="middle">③ upload</text>
+      <rect x="460" y="10" width="156" height="40" rx="9" class="box b-amber"/>
+      <text x="538" y="35" class="t" text-anchor="middle">④ diagnosis / worker</text>
+      <rect x="628" y="10" width="130" height="40" rx="9" class="box b-blue"/>
+      <text x="693" y="35" class="t" text-anchor="middle">⑤ Python 特征</text>
+      <rect x="770" y="10" width="290" height="40" rx="9" class="box b-green"/>
+      <text x="915" y="35" class="t" text-anchor="middle">⑥ MySQL / Redis / Milvus / 磁盘</text>
+
+      <!-- 生命线 -->
+      <line x1="85" y1="50" x2="85" y2="890" class="life"/>
+      <line x1="235" y1="50" x2="235" y2="890" class="life"/>
+      <line x1="384" y1="50" x2="384" y2="890" class="life"/>
+      <line x1="538" y1="50" x2="538" y2="890" class="life"/>
+      <line x1="693" y1="50" x2="693" y2="890" class="life"/>
+      <line x1="915" y1="50" x2="915" y2="890" class="life"/>
+
+      <!-- 1 -->
+      <path d="M 85 84 L 230 84" class="flow-b"/>
+      <text x="157" y="78" class="ts" text-anchor="middle">POST /api/deepseek/analyzeMulti（multipart，≤9 图）</text>
+      <!-- 2 -->
+      <path d="M 235 118 L 85 118" class="flow" style="opacity:0"/>
+      <rect x="174" y="100" width="122" height="32" rx="6" class="box b-gray"/>
+      <text x="235" y="114" class="tm" text-anchor="middle">AuthMiddleware.Handle</text>
+      <text x="235" y="127" class="tm" text-anchor="middle">解析 JWT → X-User-Id</text>
+      <!-- 3 -->
+      <path d="M 235 158 L 380 158" class="flow-g"/>
+      <text x="308" y="152" class="ts" text-anchor="middle">逐张 gRPC UploadImage(data,userId)</text>
+      <!-- 4 -->
+      <path d="M 384 192 L 910 192" class="flow-g"/>
+      <text x="645" y="186" class="ts" text-anchor="middle">UploadFromBytesForUser → sanitizeImage（重编码去 EXIF）→ 写入 u_&lt;uid&gt;/YYYY/MM/uuid</text>
+      <!-- 5 -->
+      <path d="M 384 226 L 240 226" class="flow"/>
+      <text x="312" y="220" class="ts" text-anchor="middle">回传 image_path / image_url</text>
+      <!-- 6 -->
+      <path d="M 235 260 L 534 260" class="flow-g"/>
+      <text x="384" y="254" class="ts" text-anchor="middle">gRPC SubmitDiagnosis(userId, image_path JSON 数组)</text>
+      <!-- 7 -->
+      <path d="M 538 294 L 910 294" class="flow-g"/>
+      <text x="724" y="288" class="ts" text-anchor="middle">validateImageOwnership → Redis Lua 限流 → INSERT diagnosis_task(status=0 pending)</text>
+      <!-- 8 -->
+      <path d="M 538 328 L 776 328" class="flow-a" style="opacity:0"/>
+      <rect x="478" y="312" width="150" height="34" rx="6" class="box b-amber"/>
+      <text x="553" y="326" class="tm" text-anchor="middle">Enqueue(task.ID)</text>
+      <text x="553" y="340" class="tm" text-anchor="middle">chan 容量128，非阻塞</text>
+      <!-- 9 -->
+      <path d="M 538 372 L 240 372" class="flow"/>
+      <text x="388" y="366" class="ts" text-anchor="middle">返回 task_id / task_no（毫秒级）</text>
+      <!-- 10 -->
+      <path d="M 235 406 L 534 406" class="flow-b"/>
+      <text x="384" y="400" class="ts" text-anchor="middle">网关 for i:=0..44：sleep 2s → GetTaskStatus(taskId) 轮询</text>
+      <!-- 11 -->
+      <path d="M 538 444 L 910 444" class="flow-a"/>
+      <text x="724" y="438" class="ts" text-anchor="middle">worker 乐观锁 claim：UPDATE … SET status=1,version+1 WHERE id,version,status</text>
+      <!-- 12 -->
+      <path d="M 538 482 L 689 482" class="flow"/>
+      <text x="613" y="476" class="ts" text-anchor="middle">POST /extract（逐张图，本地路径）</text>
+      <!-- 13 -->
+      <path d="M 693 520 L 542 520" class="flow"/>
+      <text x="617" y="514" class="ts" text-anchor="middle">feature_vector(512) + measurements + quality</text>
+      <!-- 14 -->
+      <path d="M 538 556 L 910 556" class="flow"/>
+      <text x="724" y="550" class="ts" text-anchor="middle">SearchSimilar(avgVector, 5)（Milvus，IP 内积）</text>
+      <!-- 15 -->
+      <rect x="478" y="572" width="170" height="32" rx="6" class="box b-amber"/>
+      <text x="563" y="586" class="tm" text-anchor="middle">ScoreDiagnosis(avg)</text>
+      <text x="563" y="599" class="tm" text-anchor="middle">规则定级（非 LLM）</text>
+      <!-- 16 -->
+      <rect x="470" y="614" width="218" height="34" rx="6" class="box b-rose"/>
+      <text x="579" y="628" class="tmr" text-anchor="middle">GenerateReport(匿名文本) → DeepSeek</text>
+      <text x="579" y="642" class="tmr" text-anchor="middle">失败/无Key → BuildReportDescription 模板</text>
+      <!-- 17 -->
+      <path d="M 538 680 L 910 680" class="flow-g"/>
+      <text x="724" y="674" class="ts" text-anchor="middle">INSERT diagnosis_result(task_id 唯一) + InsertFeature(Milvus 回灌)</text>
+      <!-- 18 -->
+      <path d="M 538 716 L 910 716" class="flow-g"/>
+      <text x="724" y="710" class="ts" text-anchor="middle">UPDATE diagnosis_task SET status=2 completed, complete_time=now</text>
+      <!-- 19 -->
+      <path d="M 235 750 L 534 750" class="flow-b"/>
+      <text x="384" y="744" class="ts" text-anchor="middle">GetTaskStatus → {status:2, resultId}</text>
+      <!-- 20 -->
+      <path d="M 235 784 L 534 784" class="flow-b"/>
+      <text x="384" y="778" class="ts" text-anchor="middle">GetDiagnosisResult(resultId, userId)</text>
+      <!-- 21 -->
+      <path d="M 235 822 L 90 822" class="flow"/>
+      <text x="162" y="816" class="ts" text-anchor="middle">JSON 结果 VO（判定/等级/描述/参考病例/imageUrls）</text>
+      <!-- 22 -->
+      <rect x="20" y="838" width="1000" height="30" rx="6" class="box b-gray"/>
+      <text x="520" y="858" class="tm" text-anchor="middle">超时未完成：返回 {task_no, status:"processing"}，任务不会丢（工作池继续处理；前端可在记录页看到结果）</text>
+    </svg>
+    <p class="cap"><b>图 2-1</b> analyzeMulti 端到端时序：同步上传 + 异步诊断 + 网关轮询 + 按 result_id 精确取证</p>
+  </div>
+
+  <h3>单图接口 analyzeFace 有区别吗？</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>单图：<code>/deepseek/analyzeFace</code></h4>
+      <p>表单字段名 <code>image</code>，网关 <code>AnalyzeFaceHandler</code> 限制 10MB；上传一张后调用同一条 <code>SubmitDiagnosis</code>；轮询 30 次 × 2s（90s 上下文）。</p>
+      <p>后端流水线与多图<b>完全共用</b>：<code>parseJSONArrayOrSingle</code> 同时兼容单值路径和 JSON 数组。</p>
+    </div>
+    <div class="card">
+      <h4>多图：<code>/deepseek/analyzeMulti</code></h4>
+      <p>表单字段名 <code>images</code>（可多值）；请求体上限 100MB、最多取 9 张；<code>AnalyzeFaceMultiHandler</code> 逐张调上传服务，把成功路径 JSON 序列化后只提交<b>一次</b>诊断任务。</p>
+      <p>轮询 45 次 × 2s（120s 上下文），网关超时 <code>Timeout: 180000ms</code> 必须大于它。</p>
+    </div>
+  </div>
+
+  <div class="why"><b>为什么网关要轮询而不是让 worker 回调？</b>浏览器请求是同步等待语义，前端只想要一个最终结果；worker 在另一个 goroutine 里，回调网关需要反向通信与状态维护。轮询实现简单、无状态、易重试；2s 间隔对 90–120s 的推理完全够用。更重要的是<b>任务不依赖轮询存活</b>：轮询超时只影响这次 HTTP 响应，任务照常完成并入库。</div>
+
+  <div class="warn"><b>易错点（面试常被追问）：</b>① 网关轮询完成后必须用 <code>GetTaskStatus</code> 返回的 <code>result_id</code> 去 <code>GetDiagnosisResult(resultId, userId)</code>，不能按 user 查「最新一条」——并发提交多个任务时会取错结果；② 前端 axios 拦截器发的是裸 token（不带 Bearer），网关中间件与静态文件 handler 兼容两种写法；③ 返回给前端的图片 URL 访问 <code>/uploads/**</code> 时需要 token，前端统一用 <code>authImageUrl()</code> 追加 <code>?token=</code>。</div>
+</section>
+
+<!-- ============ S3 前端 ============ -->
+<section id="s3">
+  <div class="sec-head"><div class="sec-no">03</div><h2>前端层：Vue 3 单页应用与统一请求层</h2></div>
+  <p class="lead">前端是「一页多视图」：没有 vue-router，<code>App.vue</code> 用 <code>activePage</code> + <code>componentMap</code> 动态切换页面（<code>&lt;component :is="currentComponent"&gt;</code>），<code>FaceAnalysis</code> 外面套了 <code>keep-alive</code> 保留选图状态。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 500" role="img" aria-label="前端架构图">
+      <!-- App.vue -->
+      <rect x="24" y="20" width="1010" height="74" rx="12" class="box b-blue"/>
+      <text x="44" y="46" class="t">App.vue（根组件 · 登录态与页面切换）</text>
+      <text x="44" y="68" class="ts">isLoggedIn（localStorage.token）· activePage · userInfo（GET /user）· menuItems：面容分析 / 检测记录 / 统计分析 / 个人中心</text>
+      <text x="430" y="86" class="tm">onMounted → fetchUserInfo() · watch(isLoggedIn) · handleLogout 清 token 并重置 keep-alive</text>
+
+      <!-- 组件 -->
+      <rect x="24" y="118" width="160" height="76" rx="10" class="box b-teal"/>
+      <text x="104" y="142" class="t" text-anchor="middle">Login / Register</text>
+      <text x="104" y="162" class="ts" text-anchor="middle">调 /login /register</text>
+      <text x="104" y="180" class="ts" text-anchor="middle">存 token 到 localStorage</text>
+
+      <rect x="198" y="118" width="206" height="76" rx="10" class="box b-amber"/>
+      <text x="301" y="142" class="t" text-anchor="middle">FaceAnalysis.vue（核心）</text>
+      <text x="301" y="162" class="ts" text-anchor="middle">选图/摄像头 → FormData</text>
+      <text x="301" y="180" class="ts" text-anchor="middle">POST /deepseek/analyzeMulti</text>
+
+      <rect x="418" y="118" width="190" height="76" rx="10" class="box b-teal"/>
+      <text x="513" y="142" class="t" text-anchor="middle">TestResult.vue</text>
+      <text x="513" y="162" class="ts" text-anchor="middle">列表/筛选/删除/修改</text>
+      <text x="513" y="180" class="ts" text-anchor="middle">Excel · HTML/PDF 导出</text>
+
+      <rect x="622" y="118" width="190" height="76" rx="10" class="box b-teal"/>
+      <text x="717" y="142" class="t" text-anchor="middle">Statistics.vue</text>
+      <text x="717" y="162" class="ts" text-anchor="middle">ECharts 趋势/等级分布</text>
+      <text x="717" y="180" class="ts" text-anchor="middle">GET /statistics/*</text>
+
+      <rect x="826" y="118" width="208" height="76" rx="10" class="box b-teal"/>
+      <text x="930" y="142" class="t" text-anchor="middle">UserProfile.vue</text>
+      <text x="930" y="162" class="ts" text-anchor="middle">资料编辑/头像上传</text>
+      <text x="930" y="180" class="ts" text-anchor="middle">PUT /user · POST /user/avatar</text>
+
+      <!-- 请求层 -->
+      <rect x="24" y="236" width="500" height="112" rx="12" class="box b-violet"/>
+      <text x="44" y="260" class="t">utils/request.js（3 个 axios 实例）</text>
+      <text x="44" y="282" class="tm">request：baseURL '/api'，timeout 30s，JSON</text>
+      <text x="44" y="300" class="tm">faceAnalysisRequest：timeout 120s，multipart</text>
+      <text x="44" y="318" class="tm">downloadRequest：responseType 'blob'</text>
+      <text x="44" y="337" class="ts">请求拦截器读取 localStorage.token → config.headers.Authorization = token</text>
+
+      <rect x="546" y="236" width="488" height="112" rx="12" class="box b-rose"/>
+      <text x="566" y="260" class="t">authImageUrl(url)（隐私加固新增）</text>
+      <text x="566" y="282" class="ts">规则：URL 含 <tspan class="tm">/uploads/</tspan> → 追加 <tspan class="tm">?token=</tspan> + encodeURIComponent(token)</text>
+      <text x="566" y="302" class="ts">原因：&lt;img&gt; / el-image 发请求不能自定义 Header，只能把 JWT 放查询参数</text>
+      <text x="566" y="322" class="ts">使用点：侧边栏头像、个人中心头像、分析结果图、检测记录预览、</text>
+      <text x="566" y="340" class="ts">PDF 打印窗口、导出 HTML 中的 img/href 地址批量替换</text>
+
+      <!-- 代理到网关 -->
+      <path d="M 274 348 L 274 392" class="flow-b"/>
+      <text x="286" y="376" class="lbl">浏览器 /api/…</text>
+      <rect x="120" y="396" width="380" height="56" rx="10" class="box b-gray"/>
+      <text x="310" y="420" class="t" text-anchor="middle">Vite dev server 代理（vite.config.js）</text>
+      <text x="310" y="440" class="ts" text-anchor="middle">/api → http://localhost:8080（去掉 /api 前缀或由网关路由匹配）</text>
+
+      <path d="M 504 424 L 820 424" class="flow-b"/>
+      <rect x="824" y="396" width="210" height="56" rx="10" class="box b-violet"/>
+      <text x="929" y="420" class="t" text-anchor="middle">API 网关 :8080</text>
+      <text x="929" y="440" class="ts" text-anchor="middle">后续所有服务都在这后面</text>
+
+      <!-- 关键交互注释 -->
+      <rect x="24" y="462" width="1010" height="30" rx="6" class="box b-gray"/>
+      <text x="529" y="482" class="tm" text-anchor="middle">响应拦截器直接返回 response.data → 组件统一判断 code===1；登录过期时清 token（下载实例 401 处理）</text>
+    </svg>
+    <p class="cap"><b>图 3-1</b> 前端组件结构、请求封装与图片鉴权 URL 处理</p>
+  </div>
+
+  <h3>FaceAnalysis.vue 里发生了什么（前端视角 5 步）</h3>
+  <ol>
+    <li><b>选图/拍照</b>：本地生成 <code>previewUrl</code>（<code>URL.createObjectURL</code>）即时预览；最多 9 张，Camera 组件通过 canvas 抓帧转 Blob。</li>
+    <li><b>提交</b>：<code>analyzeFaces()</code> 构建 <code>FormData</code>，字段名 <code>images</code>，调用 <code>faceAnalysisRequest.post('/deepseek/analyzeMulti', formData)</code>。</li>
+    <li><b>等待</b>：<code>loading</code> 状态禁用按钮，超时 120s（网关内部最长 120s 轮询，网关自身超时 180s）。</li>
+    <li><b>渲染</b>：<code>analysisResult</code> 赋值后 <code>syncDisplay()</code> 取 <code>imageUrls / imageUrl / imagePaths</code> 生成 <code>displayImages</code>，统一经过 <code>authImageUrl()</code> 加 token；<code>skippedImages</code> 展示被剔除的文件。</li>
+    <li><b>导出</b>：<code>exportToPDF()</code> 把结果与带 token 的图片拼成 HTML，打开打印窗口由浏览器「另存为 PDF」。</li>
+  </ol>
+  <div class="why"><b>为什么用 keep-alive？</b>用户切到「检测记录」再切回来，不应丢失刚选的图片和结果；<code>App.vue</code> 仅对 <code>FaceAnalysis</code> 做缓存，退出登录时通过切换 <code>shouldKeepAlive</code> 强制销毁重建，避免残留上一个用户的数据（隐私细节，面试可主动提）。</div>
+</section>
+
+<!-- ============ S4 网关 ============ -->
+<section id="s4">
+  <div class="sec-head"><div class="sec-no">04</div><h2>网关层：路由、JWT 中间件、接口编排、静态文件鉴权</h2></div>
+  <p class="lead">网关是整个系统唯一对浏览器暴露的入口（<code>:8080</code>）。它不直接碰数据库（重构后 <code>gateway/svc</code> 只保留 Redis、RPC 客户端和 FileStorage），职责是：验身份、转协议、做编排、管文件访问。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 320" role="img" aria-label="网关请求处理管线">
+      <text x="24" y="28" class="t">普通 API 请求的网关处理管线</text>
+      <!-- 管线 -->
+      <rect x="24" y="50" width="140" height="66" rx="10" class="box b-blue"/>
+      <text x="94" y="78" class="t" text-anchor="middle">HTTP 请求</text>
+      <text x="94" y="98" class="ts" text-anchor="middle">/api 被代理去掉</text>
+      <path d="M 168 83 L 196 83" class="flow"/>
+      <rect x="200" y="50" width="168" height="66" rx="10" class="box"/>
+      <text x="284" y="74" class="t" text-anchor="middle">go-zero rest 路由</text>
+      <text x="284" y="92" class="ts" text-anchor="middle">RegisterRoutes(server,ctx)</text>
+      <text x="284" y="108" class="tm" text-anchor="middle">/login /register 等公开</text>
+      <path d="M 372 83 L 400 83" class="flow"/>
+      <rect x="404" y="50" width="196" height="66" rx="10" class="box b-violet"/>
+      <text x="502" y="74" class="t" text-anchor="middle">AuthMiddleware.Handle</text>
+      <text x="502" y="92" class="ts" text-anchor="middle">排除 login/register/health/OPTIONS</text>
+      <text x="502" y="108" class="ts" text-anchor="middle">ParseToken → 注入 X-User-Id 等</text>
+      <path d="M 604 83 L 632 83" class="flow"/>
+      <rect x="636" y="50" width="196" height="66" rx="10" class="box b-teal"/>
+      <text x="734" y="74" class="t" text-anchor="middle">Handler 编排</text>
+      <text x="734" y="92" class="ts" text-anchor="middle">取 userID · 校验参数/大小</text>
+      <text x="734" y="108" class="ts" text-anchor="middle">调一个或多个 RPC</text>
+      <path d="M 836 83 L 864 83" class="flow"/>
+      <rect x="868" y="50" width="186" height="66" rx="10" class="box b-green"/>
+      <text x="961" y="74" class="t" text-anchor="middle">统一 JSON 响应</text>
+      <text x="961" y="92" class="ts" text-anchor="middle">pkg.Success / pkg.Error</text>
+      <text x="961" y="108" class="tm" text-anchor="middle">{code:1|0, msg, data}</text>
+
+      <!-- 路由三组 -->
+      <rect x="24" y="148" width="330" height="150" rx="12" class="box b-gray"/>
+      <text x="42" y="172" class="t">① 公开路由（无中间件）</text>
+      <text x="42" y="196" class="tm">POST /login · /register · /user/register</text>
+      <text x="42" y="216" class="tm">POST /logout（仅返回成功）</text>
+      <text x="42" y="236" class="tm">GET  /health</text>
+      <text x="42" y="262" class="ts">注意：JWT 无状态，登出只清前端 token</text>
+
+      <rect x="372" y="148" width="370" height="150" rx="12" class="box b-violet"/>
+      <text x="390" y="172" class="t">② 需认证路由（包 AuthMiddleware）</text>
+      <text x="390" y="194" class="tm">GET/PUT /user · POST /user/avatar</text>
+      <text x="390" y="214" class="tm">POST /deepseek/analyzeFace · analyzeMulti</text>
+      <text x="390" y="234" class="tm">GET /testResult/result · DELETE /testResult/:id · /batch</text>
+      <text x="390" y="254" class="tm">PUT /testResult/update · GET /testResult/download(+/pdf)</text>
+      <text x="390" y="274" class="tm">GET /statistics/overview · /detail</text>
+
+      <rect x="760" y="148" width="294" height="150" rx="12" class="box b-rose"/>
+      <text x="778" y="172" class="t">③ 图片静态路由（Handler 内验 JWT）</text>
+      <text x="778" y="196" class="tm">GET /uploads/:a/:b/:c</text>
+      <text x="778" y="216" class="tm">GET /uploads/:a/:b/:c/:d</text>
+      <text x="778" y="240" class="ts">不以中间件形式挂载，是为了兼容</text>
+      <text x="778" y="258" class="ts">&lt;img&gt; 用 ?token= 访问（无 Header）</text>
+      <text x="778" y="280" class="tmr">StaticFileHandler 内部 ParseToken</text>
+    </svg>
+    <p class="cap"><b>图 4-1</b> 网关三段式路由与统一处理管线</p>
+  </div>
+
+  <h3>图片访问鉴权链路（隐私加固重点，值得单独画）</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 1080 290" role="img" aria-label="静态图片鉴权链路">
+      <!-- step -->
+      <rect x="20" y="40" width="150" height="86" rx="10" class="box b-blue"/>
+      <text x="95" y="66" class="t" text-anchor="middle">前端 &lt;img&gt;</text>
+      <text x="95" y="86" class="ts" text-anchor="middle">authImageUrl(url)</text>
+      <text x="95" y="104" class="tm" text-anchor="middle">?token=JWT</text>
+      <path d="M 174 83 L 204 83" class="flow"/>
+      <rect x="208" y="40" width="170" height="86" rx="10" class="box"/>
+      <text x="293" y="62" class="t" text-anchor="middle">网关路由匹配</text>
+      <text x="293" y="80" class="tm" text-anchor="middle">/uploads/:a/:b/:c/:d</text>
+      <text x="293" y="98" class="ts" text-anchor="middle">a=u_1 b=2026 c=12</text>
+      <text x="293" y="114" class="ts" text-anchor="middle">d=uuid.jpg</text>
+      <path d="M 382 83 L 412 83" class="flow"/>
+      <rect x="416" y="40" width="196" height="86" rx="10" class="box b-violet"/>
+      <text x="514" y="62" class="t" text-anchor="middle">StaticFileHandler</text>
+      <text x="514" y="80" class="ts" text-anchor="middle">① 取 token：Bearer 头或 ?token=</text>
+      <text x="514" y="97" class="ts" text-anchor="middle">② pkg.ParseToken 验签/过期</text>
+      <text x="514" y="114" class="tm" text-anchor="middle">失败 → 401 unauthorized</text>
+      <path d="M 616 83 L 646 83" class="flow"/>
+      <rect x="650" y="40" width="200" height="86" rx="10" class="box b-amber"/>
+      <text x="750" y="62" class="t" text-anchor="middle">③ 路径与归属校验</text>
+      <text x="750" y="80" class="ts" text-anchor="middle">path.Clean 清 / 和 .. 防遍历</text>
+      <text x="750" y="97" class="ts" text-anchor="middle">以 u_ 开头 → 必须 u_&lt;uid&gt;/ 前缀</text>
+      <text x="750" y="114" class="tm" text-anchor="middle">越权 → 403 forbidden</text>
+      <path d="M 854 83 L 884 83" class="flow"/>
+      <rect x="888" y="40" width="172" height="86" rx="10" class="box b-green"/>
+      <text x="974" y="62" class="t" text-anchor="middle">④ 安全读文件</text>
+      <text x="974" y="80" class="tm" text-anchor="middle">SafeFullPath(clean)</text>
+      <text x="974" y="97" class="ts" text-anchor="middle">拼 uploads 根并复核</text>
+      <text x="974" y="114" class="tm" text-anchor="middle">http.ServeFile</text>
+
+      <!-- 下面说明 -->
+      <rect x="20" y="152" width="1040" height="52" rx="10" class="box b-gray"/>
+      <text x="40" y="174" class="ts">响应头：<tspan class="tm">Cache-Control: private, max-age=3600</tspan>（只允许浏览器私有缓存，代理/CDN 不可缓存）　<tspan class="tm">X-Content-Type-Options: nosniff</tspan>（防 MIME 嗅探）</text>
+      <text x="40" y="193" class="ts">历史遗留文件（路径不以 u_ 开头）：只要求已登录即可访问，兼容老数据；新上传文件全部强制归属校验</text>
+
+      <rect x="20" y="220" width="1040" height="52" rx="10" class="box b-rose"/>
+      <text x="40" y="242" class="ts"><tspan style="font-weight:700;fill:#be123c">为什么不用静态目录中间件？</tspan> 直接 <tspan class="tm">http.FileServer</tspan> 会绕过鉴权，任何人猜到路径就能拿到儿童面部照片；自定义 Handler 把「认证 + 越权 + 穿越」三件事收在一处。</text>
+      <text x="40" y="261" class="ts">删除记录时：<tspan class="tm">removeResultImages()</tspan> 会同步删除磁盘图片，并拒绝路径穿越，避免删库不删图。</text>
+    </svg>
+    <p class="cap"><b>图 4-2</b> 静态图片访问的四道校验：JWT → 路径规整 → 归属 → 安全路径读取</p>
+  </div>
+
+  <h3>网关里几个容易忽略但面试加分的点</h3>
+  <div class="grid3">
+    <div class="card blue"><h4>统一响应与错误</h4><p><code>pkg.Success / pkg.Error / pkg.SuccessMsg</code> 统一输出 <code>{code,msg,data}</code>；前端拦截器统一判断 <code>code===1</code>。认证失败甚至返回 HTTP 200 + <code>code:0</code>（中间件 <code>writeUnauthorized</code>），兼容前端处理逻辑。</p></div>
+    <div class="card violet"><h4>接口编排（BFF）</h4><p><code>AnalyzeFaceMultiHandler</code> 把「N 次上传 + 1 次诊断提交 + 轮询 + 取结果」组合成一个 HTTP 接口，前端只感知一次调用；RPC 超时各自独立（上传 30s、提交 10s、结果 120s）。</p></div>
+    <div class="card rose"><h4>请求体上限</h4><p>单图 <code>http.MaxBytesReader</code> 10MB；多图 100MB 并由 <code>ParseMultipartForm(100&lt;&lt;20)</code> 解析；头像 2MB。第一道闸在网关，第二道在上传服务 <code>MaxFileSize</code>，纵深防御。</p></div>
+  </div>
+</section>
+
+<!-- ============ S5 认证 ============ -->
+<section id="s5">
+  <div class="sec-head"><div class="sec-no">05</div><h2>认证服务 auth：注册、登录与无状态 JWT</h2></div>
+  <p class="lead">认证服务（gRPC :8081）是唯一签发 token 的地方，持有 <code>user</code> 表。它解决两个问题：<b>密码不能明文存</b>（bcrypt 加盐哈希）、<b>网关如何识别用户</b>（JWT 自包含身份，网关本地验签不查库）。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 430" role="img" aria-label="登录与鉴权时序图">
+      <!-- 生命线 -->
+      <rect x="24" y="14" width="150" height="36" rx="8" class="box b-blue"/>
+      <text x="99" y="37" class="t" text-anchor="middle">Login.vue</text>
+      <rect x="220" y="14" width="180" height="36" rx="8" class="box b-violet"/>
+      <text x="310" y="37" class="t" text-anchor="middle">gateway :8080</text>
+      <rect x="452" y="14" width="190" height="36" rx="8" class="box b-teal"/>
+      <text x="547" y="37" class="t" text-anchor="middle">auth :8081</text>
+      <rect x="704" y="14" width="150" height="36" rx="8" class="box b-green"/>
+      <text x="779" y="37" class="t" text-anchor="middle">MySQL user 表</text>
+      <rect x="900" y="14" width="156" height="36" rx="8" class="box b-blue"/>
+      <text x="978" y="37" class="t" text-anchor="middle">localStorage</text>
+
+      <line x1="99" y1="50" x2="99" y2="330" class="life"/>
+      <line x1="310" y1="50" x2="310" y2="330" class="life"/>
+      <line x1="547" y1="50" x2="547" y2="400" class="life"/>
+      <line x1="779" y1="50" x2="779" y2="330" class="life"/>
+      <line x1="978" y1="50" x2="978" y2="330" class="life"/>
+
+      <path d="M 99 78 L 306 78" class="flow-b"/>
+      <text x="202" y="72" class="ts" text-anchor="middle">POST /api/login {username,password}</text>
+      <path d="M 310 112 L 543 112" class="flow-g"/>
+      <text x="426" y="106" class="ts" text-anchor="middle">gRPC Login(LoginReq) → LoginLogic.Login</text>
+      <path d="M 547 146 L 775 146" class="flow-g"/>
+      <text x="661" y="140" class="ts" text-anchor="middle">SELECT … WHERE username=? LIMIT 1</text>
+      <path d="M 779 180 L 551 180" class="flow"/>
+      <text x="665" y="174" class="ts" text-anchor="middle">user 记录（含 bcrypt hash）</text>
+      <rect x="456" y="196" width="182" height="48" rx="8" class="box b-teal"/>
+      <text x="547" y="214" class="tm" text-anchor="middle">bcrypt.CompareHashAndPassword</text>
+      <text x="547" y="230" class="ts" text-anchor="middle">兼容旧明文：匹配后立即升级为 bcrypt</text>
+      <rect x="456" y="254" width="182" height="48" rx="8" class="box b-teal"/>
+      <text x="547" y="272" class="tm" text-anchor="middle">pkg.GenerateToken(uid,…)</text>
+      <text x="547" y="288" class="ts" text-anchor="middle">HS256 · Claims 含 uid/name/role · exp 72h</text>
+      <path d="M 543 324 L 314 324" class="flow-g"/>
+      <text x="428" y="318" class="ts" text-anchor="middle">gRPC LoginResp{code=1, token}</text>
+      <path d="M 306 358 L 103 358" class="flow-b"/>
+      <text x="204" y="352" class="ts" text-anchor="middle">JSON {code:1, data: token}</text>
+      <path d="M 99 392 L 974 392" class="flow-b"/>
+      <text x="536" y="386" class="ts" text-anchor="middle">localStorage.setItem('token', token) → 后续每个请求由 axios 拦截器写入 Authorization: token</text>
+
+      <!-- 下方：后续请求验证说明 -->
+      <rect x="20" y="408" width="1040" height="0" fill="none"/>
+    </svg>
+    <p class="cap"><b>图 5-1</b> 登录时序：bcrypt 校验 → 签发 JWT → 前端保存；后续请求由网关中间件本地验签</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>注册 <code>RegisterLogic.Register</code></h4>
+      <p>① 先按 username <code>Count</code> 查重（友好提示）；② <code>bcrypt.GenerateFromPassword(..., bcrypt.DefaultCost)</code> 生成哈希；③ <code>DB.Create(&amp;user)</code>，依赖表上 <code>uk_username</code> 唯一索引兜底并发注册，命中 <code>gorm.ErrDuplicatedKey</code> 返回「用户名已存在」。</p>
+    </div>
+    <div class="card">
+      <h4>更新资料 <code>UpdateUserLogic.UpdateUser</code> / 头像 <code>UploadAvatarLogic</code></h4>
+      <p>先查当前记录拿到 <code>version</code>，更新时 <code>WHERE id=? AND version=?</code>，同时 <code>version = version + 1</code>；<code>RowsAffected==0</code> 说明并发冲突，重试或报错。头像走 <code>UploadFromBytesForUser</code> 同样落 <code>u_&lt;uid&gt;/</code> 并剥离 EXIF。</p>
+    </div>
+  </div>
+
+  <div class="why"><b>为什么选 JWT 而不是服务端 Session？</b>① 微服务架构里认证在网关完成即可，JWT 自包含身份，网关本地验签，不用每次请求回查 auth 服务或 Redis，少一跳；② 无状态、易水平扩展；③ 跨端（浏览器/未来小程序）友好。<b>代价</b>：签发后无法服务端强制作废，登出只能清前端 token；项目通过 72 小时过期、密钥环境变量注入来控制风险。如果面试官追问，可以补一句"高安全场景可加 Redis 黑名单或缩短过期时间 + 刷新令牌"。</div>
+  <div class="warn"><b>JWT_SECRET 细节：</b>auth 签发与 gateway 验签必须用同一个密钥；项目支持环境变量 <code>JWT_SECRET</code> 覆盖 yaml，部署时不能只改一边。</div>
+</section>
+
+<!-- ============ S6 上传与存储 ============ -->
+<section id="s6">
+  <div class="sec-head"><div class="sec-no">06</div><h2>上传服务与图片存储：去 EXIF、按用户隔离、防穿越</h2></div>
+  <p class="lead">上传服务（gRPC :8082）很薄但很关键：它不信任网关传来的文件名，也不原样落盘，而是<b>解码 → 重新编码 → 随机文件名</b>，从源头消灭 EXIF/GPS、双扩展名、WebShell 之类的问题。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 360" role="img" aria-label="图片上传与清洗存储管线">
+      <rect x="20" y="40" width="150" height="84" rx="10" class="box b-blue"/>
+      <text x="95" y="64" class="t" text-anchor="middle">UploadImageReq</text>
+      <text x="95" y="84" class="ts" text-anchor="middle">FileData / Filename</text>
+      <text x="95" y="101" class="ts" text-anchor="middle">ContentType / UserId</text>
+      <path d="M 174 82 L 204 82" class="flow"/>
+      <rect x="208" y="40" width="176" height="84" rx="10" class="box b-teal"/>
+      <text x="296" y="62" class="t" text-anchor="middle">UploadImageLogic</text>
+      <text x="296" y="80" class="ts" text-anchor="middle">UploadImage()</text>
+      <text x="296" y="97" class="ts" text-anchor="middle">① 大小 ≤ MaxFileSize(10MB)</text>
+      <text x="296" y="113" class="tm" text-anchor="middle">② req.UserId &gt; 0 否则拒绝</text>
+      <path d="M 388 82 L 418 82" class="flow"/>
+      <rect x="422" y="40" width="204" height="84" rx="10" class="box b-blue"/>
+      <text x="524" y="62" class="t" text-anchor="middle">FileStorage.save()</text>
+      <text x="524" y="80" class="ts" text-anchor="middle">UploadFromBytesForUser()</text>
+      <text x="524" y="97" class="ts" text-anchor="middle">调用 sanitizeImage(data)</text>
+      <text x="524" y="113" class="tm" text-anchor="middle">解码失败/格式不支持 → 报错</text>
+      <path d="M 630 82 L 660 82" class="flow"/>
+      <rect x="664" y="40" width="204" height="84" rx="10" class="box b-amber"/>
+      <text x="766" y="62" class="t" text-anchor="middle">sanitizeImage()</text>
+      <text x="766" y="80" class="ts" text-anchor="middle">JPEG → 重新编码 .jpg q=90</text>
+      <text x="766" y="97" class="ts" text-anchor="middle">PNG/GIF → 重新编码 .png</text>
+      <text x="766" y="113" class="ts" text-anchor="middle">EXIF/GPS/设备信息全部丢弃</text>
+      <path d="M 872 82 L 902 82" class="flow"/>
+      <rect x="906" y="40" width="154" height="84" rx="10" class="box b-green"/>
+      <text x="983" y="62" class="t" text-anchor="middle">落盘 + 返回</text>
+      <text x="983" y="80" class="tm" text-anchor="middle">u_&lt;uid&gt;/YYYY/MM/</text>
+      <text x="983" y="97" class="tm" text-anchor="middle">&lt;uuid&gt;.jpg</text>
+      <text x="983" y="113" class="ts" text-anchor="middle">ImagePath + ImageUrl</text>
+
+      <!-- 目录树 -->
+      <rect x="20" y="152" width="500" height="190" rx="12" class="box b-gray"/>
+      <text x="40" y="176" class="t">uploads/ 目录结构（UploadBasePath）</text>
+      <text x="40" y="200" class="tm">uploads/</text>
+      <text x="40" y="220" class="tm">└── u_12/　　　　　← 用户 12 的私有目录</text>
+      <text x="40" y="240" class="tm">　　├── 2026/12/</text>
+      <text x="40" y="260" class="tm">　　│　　├── 3f2a…c1.jpg　（诊断图片，已去 EXIF）</text>
+      <text x="40" y="280" class="tm">　　│　　└── 9b71…e4.png</text>
+      <text x="40" y="304" class="ts">数据库里存相对路径 u_12/2026/12/3f2a…c1.jpg，不存绝对路径</text>
+      <text x="40" y="324" class="ts">访问 URL：http://gateway:8080/uploads/u_12/2026/12/3f2a…c1.jpg?token=JWT</text>
+
+      <!-- 安全校验 -->
+      <rect x="540" y="152" width="520" height="190" rx="12" class="box b-rose"/>
+      <text x="560" y="176" class="t">围绕文件的安全设计（每条都可展开讲）</text>
+      <text x="560" y="200" class="ts">① <tspan style="font-weight:700">归属校验</tspan>：SubmitDiagnosis 校验路径前缀必须是 u_&lt;userId&gt;/</text>
+      <text x="560" y="222" class="ts">② <tspan style="font-weight:700">路径穿越</tspan>：SafeFullPath 用 filepath.Clean + 前缀复核</text>
+      <text x="560" y="244" class="ts">③ <tspan style="font-weight:700">越权读取</tspan>：StaticFileHandler 校验 u_&lt;uid&gt;/ 前缀</text>
+      <text x="560" y="266" class="ts">④ <tspan style="font-weight:700">元数据泄露</tspan>：重编码去 EXIF（含 GPS、拍摄设备）</text>
+      <text x="560" y="288" class="ts">⑤ <tspan style="font-weight:700">级联删除</tspan>：删除结果时同步删图，避免删库不删文件</text>
+      <text x="560" y="310" class="ts">⑥ <tspan style="font-weight:700">随机文件名</tspan>：uuid + 服务端决定扩展名，不用用户文件名</text>
+      <text x="560" y="330" class="ts">⑦ <tspan style="font-weight:700">Cache-Control: private</tspan>：禁止中间代理缓存</text>
+    </svg>
+    <p class="cap"><b>图 6-1</b> 上传清洗管线与隔离存储目录结构</p>
+  </div>
+
+  <div class="why"><b>为什么上传和诊断要拆成两个服务？</b>职责分离：上传只关心「安全地把文件存下来」，未来换对象存储（OSS/S3/MinIO）只改 upload 与 FileStorage；诊断关心「怎么算」。upload 服务只依赖 etcd，不依赖 MySQL，非常轻，出问题不影响诊断历史数据。</div>
+  <div class="warn"><b>面试易错点：</b>上传成功后返回的 <code>ImageUrl</code> 是 <code>BaseURL + /uploads/...</code>，数据库和结果 DTO 里存的是这个相对/绝对 URL；前端渲染必须走 <code>authImageUrl()</code> 加 token，否则 401。另有旧数据可能没有 <code>u_</code> 前缀，静态鉴权对旧路径只要求登录。</div>
+</section>
+
+<!-- ============ S7 工作池与状态机 ============ -->
+<section id="s7">
+  <div class="sec-head"><div class="sec-no">07</div><h2>诊断服务：提交任务、状态机与进程内工作池</h2></div>
+  <p class="lead">这是改造后最有故事可讲的部分：去掉了 RabbitMQ + Outbox + 死信队列，用「<b>MySQL 任务表当持久化队列</b> + <b>进程内 channel 做调度</b> + <b>启动/周期恢复扫描兜底</b>」实现同样的可靠性，同时少维护两套组件。</p>
+
+  <h3>7.1 任务状态机（先画这个小图，再讲恢复）</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 1080 330" role="img" aria-label="诊断任务状态机">
+      <!-- states -->
+      <rect x="30" y="120" width="160" height="70" rx="35" class="box b-gray"/>
+      <text x="110" y="150" class="t" text-anchor="middle">0 · pending</text>
+      <text x="110" y="170" class="ts" text-anchor="middle">已入库待处理</text>
+
+      <rect x="370" y="120" width="170" height="70" rx="35" class="box b-amber"/>
+      <text x="455" y="150" class="t" text-anchor="middle">1 · processing</text>
+      <text x="455" y="170" class="ts" text-anchor="middle">已被某个 worker 抢占</text>
+
+      <rect x="780" y="40" width="190" height="70" rx="35" class="box b-green"/>
+      <text x="875" y="70" class="t" text-anchor="middle">2 · completed</text>
+      <text x="875" y="90" class="ts" text-anchor="middle">结果已生成，写 complete_time</text>
+
+      <rect x="780" y="210" width="190" height="70" rx="35" class="box b-rose"/>
+      <text x="875" y="240" class="t" text-anchor="middle">3 · failed</text>
+      <text x="875" y="260" class="ts" text-anchor="middle">写 error_message，不自动重试</text>
+
+      <!-- transitions -->
+      <path d="M 194 140 L 366 140" class="flow-g"/>
+      <text x="280" y="130" class="ts" text-anchor="middle">worker 抢占成功</text>
+      <text x="280" y="160" class="tm" text-anchor="middle">UPDATE … status=1, version+1</text>
+      <text x="280" y="176" class="tm" text-anchor="middle">WHERE id,version,status=0</text>
+
+      <path d="M 544 140 L 640 140 L 640 78 L 776 78" class="flow-g"/>
+      <text x="656" y="112" class="ts">pipeline 成功</text>
+      <text x="656" y="128" class="tm">result 写入 + task=2</text>
+
+      <path d="M 544 170 L 640 170 L 640 240 L 776 240" class="flow-r"/>
+      <text x="656" y="218" class="ts">异常 / 质量全不合格 / panic</text>
+      <text x="656" y="234" class="tm" text-anchor="middle">markFailed()</text>
+
+      <!-- recover loop -->
+      <path d="M 110 116 C 110 30, 420 20, 455 116" class="flow-a"/>
+      <text x="270" y="40" class="ts" text-anchor="middle">recoverLoop：启动时 + 每 15s 扫描</text>
+      <text x="270" y="58" class="tm" text-anchor="middle">status IN (0,1) AND update_time &lt; now-5min → Enqueue(id)</text>
+
+      <path d="M 455 194 C 455 300, 110 300, 110 194" class="flow-a"/>
+      <text x="282" y="292" class="ts" text-anchor="middle">启动时把所有 pending/processing 重新入队；processing 超过 5 分钟视为上次崩溃遗留，可被重抢占</text>
+
+      <!-- 幂等 annotate -->
+      <rect x="30" y="248" width="480" height="62" rx="10" class="box b-blue"/>
+      <text x="48" y="270" class="t">幂等保护</text>
+      <text x="48" y="289" class="tm">diagnosis_result.task_id 唯一索引 + 处理前先查是否已有结果</text>
+      <text x="48" y="304" class="ts">重复投递 / 重复抢占不会生成第二条结果，直接补标任务完成</text>
+
+      <!-- max_retry -->
+      <rect x="760" y="132" width="250" height="54" rx="10" class="box b-gray"/>
+      <text x="885" y="153" class="ts" text-anchor="middle">MaxRetry 默认 1（尝试一次）</text>
+      <text x="885" y="171" class="ts" text-anchor="middle">失败即 failed，人工/用户重提新任务</text>
+    </svg>
+    <p class="cap"><b>图 7-1</b> 诊断任务状态机与恢复扫描：pending → processing → completed / failed</p>
+  </div>
+
+  <h3>7.2 工作池内部结构（核心图）</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 1080 560" role="img" aria-label="进程内工作池结构">
+      <!-- 提交入口 -->
+      <rect x="20" y="30" width="220" height="96" rx="12" class="box b-violet"/>
+      <text x="130" y="54" class="t" text-anchor="middle">SubmitDiagnosisLogic</text>
+      <text x="130" y="74" class="tm" text-anchor="middle">validateImageOwnership()</text>
+      <text x="130" y="90" class="tm" text-anchor="middle">RateLimiter.Allow(60s,10)</text>
+      <text x="130" y="106" class="tm" text-anchor="middle">INSERT diagnosis_task(0)</text>
+      <text x="130" y="120" class="ts" text-anchor="middle">返回 task_id（毫秒级）</text>
+
+      <path d="M 130 130 L 130 160 L 300 160" class="flow"/>
+      <text x="140" y="178" class="tm">Enqueue(task.ID)（非阻塞 select/default）</text>
+
+      <!-- MySQL task 表 -->
+      <rect x="304" y="30" width="300" height="96" rx="12" class="box b-green"/>
+      <text x="454" y="54" class="t" text-anchor="middle">MySQL · diagnosis_task（持久化真相源）</text>
+      <text x="454" y="74" class="tm" text-anchor="middle">status 0/1/2/3 · version · retry_count</text>
+      <text x="454" y="90" class="tm" text-anchor="middle">update_time（判断 processing 是否超时）</text>
+      <text x="454" y="108" class="ts" text-anchor="middle">即使进程重启、channel 丢失，任务仍在这里</text>
+
+      <!-- channel -->
+      <rect x="304" y="190" width="300" height="66" rx="12" class="box b-amber"/>
+      <text x="454" y="214" class="t" text-anchor="middle">queue chan uint64（容量 128）</text>
+      <text x="454" y="234" class="ts" text-anchor="middle">只存 taskID（8 字节），不存图片/大对象</text>
+      <text x="454" y="248" class="tm" text-anchor="middle">队列满：任务保持 pending，交给恢复扫描</text>
+      <path d="M 454 130 L 454 186" class="flow-a"/>
+      <text x="466" y="162" class="lbl">写库成功后再入队</text>
+
+      <!-- workers -->
+      <rect x="680" y="160" width="160" height="64" rx="12" class="box b-blue"/>
+      <text x="760" y="186" class="t" text-anchor="middle">workerLoop(1)</text>
+      <text x="760" y="206" class="ts" text-anchor="middle">for select taskID,-&gt;process</text>
+      <rect x="680" y="244" width="160" height="64" rx="12" class="box b-blue"/>
+      <text x="760" y="270" class="t" text-anchor="middle">workerLoop(2)</text>
+      <text x="760" y="290" class="ts" text-anchor="middle">并发度 = Diagnosis.Workers</text>
+      <path d="M 608 222 L 640 222 L 640 190 L 676 190" class="flow-a"/>
+      <path d="M 640 222 L 676 272" class="flow-a"/>
+
+      <!-- recoverLoop -->
+      <rect x="20" y="330" width="258" height="86" rx="12" class="box b-blue"/>
+      <text x="149" y="354" class="t" text-anchor="middle">recoverLoop（独立 goroutine）</text>
+      <text x="149" y="374" class="ts" text-anchor="middle">启动立即扫描一次</text>
+      <text x="149" y="390" class="ts" text-anchor="middle">之后 ticker 每 15s 扫描</text>
+      <text x="149" y="406" class="tm" text-anchor="middle">pending / 超时 processing</text>
+      <path d="M 282 366 L 454 366 L 454 260" class="flow-a"/>
+      <text x="360" y="356" class="lbl" text-anchor="middle">scanAndEnqueue() 重新入队</text>
+      <path d="M 150 416 C 150 500, 500 500, 454 132" class="dash"/>
+      <text x="322" y="482" class="lbl" text-anchor="middle">扫描的是持久层任务表，channel 只是加速通道</text>
+
+      <!-- processTask -->
+      <rect x="680" y="344" width="380" height="172" rx="12" class="box b-teal"/>
+      <text x="700" y="368" class="t">processTask(workerID, taskID) 的 4 道关卡</text>
+      <text x="700" y="392" class="tm">① defer recover()：panic → markFailed，不让单任务拖垮进程</text>
+      <text x="700" y="412" class="tm">② 读任务：status==completed 直接 return</text>
+      <text x="700" y="432" class="tm">③ status==processing 且未超 5min → 不重复抢占</text>
+      <text x="700" y="452" class="tm">④ 乐观锁抢占：WHERE id=? AND version=? AND status=?</text>
+      <text x="700" y="468" class="tm">　 SET status=1, version=version+1, retry_count+1</text>
+      <text x="700" y="486" class="ts">RowsAffected==0：已被别人抢走/已完成 → 安全跳过</text>
+      <text x="700" y="504" class="tm">⑤ executeDiagnosisPipeline(task) → 失败则 markFailed()</text>
+      <path d="M 800 308 L 800 340" class="flow"/>
+
+      <!-- Stop -->
+      <rect x="20" y="452" width="258" height="64" rx="10" class="box b-gray"/>
+      <text x="149" y="476" class="t" text-anchor="middle">Stop()（优雅退出）</text>
+      <text x="149" y="496" class="ts" text-anchor="middle">close(stopCh) → wg.Wait() 等执行中的任务结束</text>
+    </svg>
+    <p class="cap"><b>图 7-2</b> 进程内工作池：持久层任务表是真相源，channel 是调度加速，恢复扫描兜底</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card blue">
+      <h4>为什么不用「goroutine + 写库」裸奔？</h4>
+      <p>裸 go 一个 goroutine 的问题：进程崩溃任务就丢、无并发上限（大请求打满 CPU）、无法防止同一任务被执行两次。工作池用 <b>持久化任务表 + 有限 worker + 乐观锁 + 恢复扫描</b> 补齐了可靠性，但没有引入 MQ 的运维成本。</p>
+    </div>
+    <div class="card amber">
+      <h4>单机工作池的边界在哪？</h4>
+      <p>它保证「至少一次 + 幂等」是在<b>单个诊断实例</b>下成立的。如果诊断服务多实例部署，channel 是进程内的，其他实例靠 15s 扫描兜底可以跑，但会有延迟；更标准的做法是换成 Redis Stream / NATS / 回到 MQ。<b>业务层（SubmitDiagnosis / pipeline）不用改，只换调度器</b>，这也是当前分层带来的好处。</p>
+    </div>
+  </div>
+
+  <div class="why"><b>面试话术：</b>"我把原来的 RabbitMQ + Outbox + 死信队列换成了进程内工作池。理由是当时是单机部署，引入 MQ 是在为一个不存在的分布式问题付出运维和一致性复杂度；而任务表本身就可以当持久化队列。我用乐观锁保证同任务不被并发执行，用启动/每 15 秒的恢复扫描处理进程重启和 processing 超时，用 task_id 唯一索引保证重复执行不产生重复结果。如果将来诊断服务多实例，我只需要把 channel 替换成 Redis Stream 或重新引入 MQ，流水线代码一行不动。"</div>
+</section>
+
+<!-- ============ S8 流水线 ============ -->
+<section id="s8">
+  <div class="sec-head"><div class="sec-no">08</div><h2>诊断流水线七步：worker 里真正干活的那段代码</h2></div>
+  <p class="lead">入口是 <code>diagnosis/internal/worker/pipeline.go</code> 的 <code>executeDiagnosisPipeline(task)</code>，整条流水线有 <code>context.WithTimeout(..., 180*time.Second)</code> 总超时。函数里日志编号是 Step 1–5，但真实动作可以拆成 7 步来讲，白板上逐行往下画最清楚。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 620" role="img" aria-label="诊断流水线七步">
+      <!-- 行模板：badge + box -->
+      <!-- Step0 -->
+      <rect x="20" y="14" width="1040" height="40" rx="10" class="box b-dark"/>
+      <text x="40" y="39" class="tw">输入：model.DiagnosisTask{ID, TaskNo, UserID, ImagePath(JSON数组或单值), ImageURL, Status=processing}</text>
+
+      <!-- Step 1 -->
+      <circle cx="48" cy="98" r="18" fill="#2563eb"/>
+      <text x="48" y="103" class="tw" text-anchor="middle">1</text>
+      <rect x="80" y="66" width="960" height="64" rx="10" class="box b-blue"/>
+      <text x="98" y="88" class="t">extractFeaturesMulti(ctx, imgPaths, imgUrls) —— 逐张本地特征提取 + 质量门控 + 跨图聚合</text>
+      <text x="98" y="106" class="tm">parseImageList() → resolveImagePath(p, UploadBasePath) → FeatureExtractor.Extract(ctx, fullPath) → HTTP POST :8085/extract</text>
+      <text x="98" y="122" class="ts">有效：纳入 used；无效：写 skippedPaths / skippedReasons / perImageNotes（匿名“图片N”）　全无效 → 返回 error 让任务 failed</text>
+      <path d="M 48 132 L 48 150" class="flow"/>
+
+      <!-- Step 2 -->
+      <circle cx="48" cy="178" r="18" fill="#2563eb"/>
+      <text x="48" y="183" class="tw" text-anchor="middle">2</text>
+      <rect x="80" y="146" width="960" height="64" rx="10" class="box b-blue"/>
+      <text x="98" y="168" class="t">跨图聚合（仍在 extractFeaturesMulti 尾部）</text>
+      <text x="98" y="186" class="tm">avgVector = Σ vector_i → L2 归一化（1/√Σx²）；维度不一致的图跳过</text>
+      <text x="98" y="202" class="tm">avgMeasurements[k] = Σ value_i / count_i（9 个 key：5 项评分指标 + chin_depth_ratio + face_area_ratio + yaw_deg + pitch_deg）</text>
+      <path d="M 48 212 L 48 230" class="flow"/>
+
+      <!-- Step 3 -->
+      <circle cx="48" cy="258" r="18" fill="#0d9488"/>
+      <text x="48" y="263" class="tw" text-anchor="middle">3</text>
+      <rect x="80" y="226" width="960" height="64" rx="10" class="box b-teal"/>
+      <text x="98" y="248" class="t">Milvus RAG：SearchSimilar(ctx, avgVector, 5) → FormatReferenceCases(results)</text>
+      <text x="98" y="266" class="tm">MilvusClient.SearchSimilar()：collection diagnosis_features_v2，metric IP，返回 Top5 {Score, Level, …}</text>
+      <text x="98" y="282" class="ts">失败不阻塞主流程：referenceCases = "暂无相似病例参考（检索服务暂不可用）"</text>
+      <path d="M 48 292 L 48 310" class="flow"/>
+
+      <!-- Step 4 -->
+      <circle cx="48" cy="338" r="18" fill="#d97706"/>
+      <text x="48" y="343" class="tw" text-anchor="middle">4</text>
+      <rect x="80" y="306" width="960" height="64" rx="10" class="box b-amber"/>
+      <text x="98" y="328" class="t">规则评分：scoring := pkg.ScoreDiagnosis(measurements)</text>
+      <text x="98" y="346" class="tm">输出 ScoringResult{Score 0–10, MaxScore 10, IsGlandFace, Level: 非腺样体面容/轻度/中度/重度, Reasons []string}</text>
+      <text x="98" y="362" class="ts">确定性：同一组测量值永远同结论；结论不经过 LLM，可解释、可审计</text>
+      <path d="M 48 372 L 48 390" class="flow"/>
+
+      <!-- Step 5 -->
+      <circle cx="48" cy="418" r="18" fill="#d97706"/>
+      <text x="48" y="423" class="tw" text-anchor="middle">5</text>
+      <rect x="80" y="386" width="960" height="64" rx="10" class="box b-amber"/>
+      <text x="98" y="408" class="t">生成报告文字：模板兜底 + DeepSeek 仅润色</text>
+      <text x="98" y="426" class="tm">description := pkg.BuildReportDescription(scoring, measurements)</text>
+      <text x="98" y="442" class="tm">if DeepSeekClient != nil → GenerateReport(ctx, ReportInput{Level, IsGlandFace, Score, Reasons, Measurements, ReferenceCases, ExtraContext})</text>
+      <path d="M 48 452 L 48 470" class="flow"/>
+
+      <!-- Step 6 -->
+      <circle cx="48" cy="498" r="18" fill="#16a34a"/>
+      <text x="48" y="503" class="tw" text-anchor="middle">6</text>
+      <rect x="80" y="466" width="960" height="64" rx="10" class="box b-green"/>
+      <text x="98" y="488" class="t">保存结果 + 向量回灌 Milvus</text>
+      <text x="98" y="506" class="tm">先查 diagnosis_result WHERE task_id=? → 已存在则跳过并直接补标任务完成（幂等）</text>
+      <text x="98" y="522" class="tm">Create(&amp;DiagnosisResult{TaskID, UserID, ImagePath/URL JSON, IsGlandFace, Level, VisualizationDescription, ReferenceCases, SkippedImages, TestTime})</text>
+      <path d="M 48 536 L 48 554" class="flow"/>
+
+      <!-- Step 7 -->
+      <circle cx="48" cy="582" r="18" fill="#16a34a"/>
+      <text x="48" y="587" class="tw" text-anchor="middle">7</text>
+      <rect x="80" y="550" width="960" height="56" rx="10" class="box b-green"/>
+      <text x="98" y="572" class="t">UPDATE diagnosis_task SET status=2, complete_time=now, error_message=''；Milvus InsertFeature(ResultID, UserID, Level, avgVector)</text>
+      <text x="98" y="592" class="ts">Milvus 回灌失败只记日志，不影响任务完成；任务完成状态更新失败则返回 error → markFailed（结果已存在时下次重跑幂等跳过）</text>
+    </svg>
+    <p class="cap"><b>图 8-1</b> executeDiagnosisPipeline 七步：特征 → 聚合 → RAG → 规则 → 文字 → 落库 → 回灌</p>
+  </div>
+
+  <div class="why"><b>为什么「判定靠规则、文字靠 LLM」？</b>① 医疗辅助场景结论必须可解释、可复现、可审计，同一输入不能今天轻度明天中度；② LLM 有幻觉风险，不应改变判定；③ 规则代码只有几十行，无网络依赖、无 API Key 也能跑，LLM 只是"把结构化结论写成通顺人话"的可选增强；④ 即使 DeepSeek 不可用、超时、返回垃圾，流水线仍能产出完整报告（模板兜底），可用性大幅提高。</div>
+
+  <div class="warn"><b>失败处理顺序：</b>pipeline 返回 error → <code>processTask</code> 调 <code>markFailed(taskID, err.Error())</code>，条件带 <code>status &lt;&gt; completed</code>，不会把已完成任务覆盖成失败；错误信息截断到 1000 个 rune 写库。前端轮询到 <code>status=3</code> 时直接展示 <code>ErrorMessage</code>。</div>
+</section>
+
+<!-- ============ S9 特征提取 ============ -->
+<section id="s9">
+  <div class="sec-head"><div class="sec-no">09</div><h2>Python 特征服务：MediaPipe FaceLandmarker + ArcFace 512 维</h2></div>
+  <p class="lead">服务是独立 FastAPI 进程（<code>:8085</code>），只暴露 <code>GET /health</code> 和 <code>POST /extract</code>。核心设计：<b>先做质量门控，再谈特征</b>——一张歪头、模糊、人脸太小的照片，算出来的角度没有意义，不如直接剔除并告诉用户原因。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 560" role="img" aria-label="特征提取服务内部流水线">
+      <!-- 第一行 -->
+      <rect x="20" y="30" width="150" height="70" rx="10" class="box b-blue"/>
+      <text x="95" y="56" class="t" text-anchor="middle">POST /extract</text>
+      <text x="95" y="76" class="ts" text-anchor="middle">multipart image</text>
+      <text x="95" y="92" class="tm" text-anchor="middle">校验类型/非空</text>
+      <path d="M 174 65 L 198 65" class="flow"/>
+      <rect x="202" y="30" width="160" height="70" rx="10" class="box"/>
+      <text x="282" y="56" class="t" text-anchor="middle">PIL 解码</text>
+      <text x="282" y="76" class="ts" text-anchor="middle">Image.open().load()</text>
+      <text x="282" y="92" class="ts" text-anchor="middle">convert("RGB")</text>
+      <path d="M 366 65 L 390 65" class="flow"/>
+      <rect x="394" y="30" width="240" height="70" rx="10" class="box b-teal"/>
+      <text x="514" y="52" class="t" text-anchor="middle">facemesh.extract_measurements(img)</text>
+      <text x="514" y="70" class="tm" text-anchor="middle">FaceLandmarker.detect(mp_image)</text>
+      <text x="514" y="86" class="ts" text-anchor="middle">num_faces=1 · output_facial_transformation_matrixes</text>
+      <path d="M 638 65 L 662 65" class="flow"/>
+      <rect x="666" y="30" width="394" height="70" rx="10" class="box b-teal"/>
+      <text x="684" y="52" class="t">478 个 3D landmark（x,y,z）+ 姿态矩阵</text>
+      <text x="684" y="70" class="ts">landmark 索引：额头10 / 鼻根168 / 鼻尖1 / 鼻下点2 / 上唇0 / 下唇17</text>
+      <text x="684" y="86" class="ts">口角61,291 / 颏152 / 颧234,454 / 眼33,133,362,263</text>
+
+      <!-- 第二行：质量门控 -->
+      <path d="M 514 100 L 514 124" class="flow"/>
+      <rect x="20" y="128" width="500" height="128" rx="12" class="box b-rose"/>
+      <text x="40" y="152" class="t">质量门控 _assess_quality()：任一项不达标 → usable=false + reason</text>
+      <text x="40" y="176" class="tm">① face_area_ratio ≥ 0.03　（人脸框面积 / 整图面积）</text>
+      <text x="40" y="196" class="tm">② blur_score ≥ 30　　　 （灰度图 Laplacian 方差，越清晰越大）</text>
+      <text x="40" y="216" class="tm">③ |yaw_deg| ≤ 25°　　　（cv2.solvePnP 估计偏航角）</text>
+      <text x="40" y="236" class="tm">④ |pitch_deg| ≤ 20°　　 （俯仰角）</text>
+
+      <rect x="544" y="128" width="516" height="128" rx="12" class="box b-amber"/>
+      <text x="564" y="152" class="t">几何测量 measurements（9 个 key）</text>
+      <text x="564" y="174" class="tm">mouth_aperture_ratio = 口裂距 / 口宽　（张口呼吸代理）</text>
+      <text x="564" y="192" class="tm">lower_face_ratio = 鼻下点→颏 / 额→颏　（面下 1/3 比例）</text>
+      <text x="564" y="210" class="tm">face_width_height_ratio = 颧宽 / 面高　（长面型代理）</text>
+      <text x="564" y="228" class="tm">nasolabial_angle_deg / facial_convexity_angle_deg（3D 向量夹角）</text>
+      <text x="564" y="246" class="tm">chin_depth_ratio · face_area_ratio · yaw_deg · pitch_deg</text>
+      <path d="M 544 190 L 510 190" class="dash" style="opacity:0"/>
+
+      <!-- 第三行：embedding -->
+      <path d="M 270 256 L 270 290" class="flow"/>
+      <rect x="20" y="294" width="250" height="100" rx="12" class="box b-violet"/>
+      <text x="145" y="318" class="t" text-anchor="middle">5 点对齐 align_points</text>
+      <text x="145" y="338" class="ts" text-anchor="middle">左眼中心（33+133）/2</text>
+      <text x="145" y="354" class="ts" text-anchor="middle">右眼中心（362+263）/2</text>
+      <text x="145" y="370" class="ts" text-anchor="middle">鼻尖 1 · 左右嘴角 61 / 291</text>
+      <text x="145" y="386" class="tm" text-anchor="middle">无脸 → 返回空向量</text>
+      <path d="M 274 344 L 300 344" class="flow"/>
+      <rect x="304" y="294" width="250" height="100" rx="12" class="box b-blue"/>
+      <text x="429" y="318" class="t" text-anchor="middle">embedding.extract_embedding()</text>
+      <text x="429" y="338" class="tm" text-anchor="middle">_align_face(): estimateAffinePartial2D</text>
+      <text x="429" y="354" class="tm" text-anchor="middle">+ cv2.warpAffine → 112×112</text>
+      <text x="429" y="370" class="tm" text-anchor="middle">_extract_arcface(): onnxruntime</text>
+      <text x="429" y="386" class="ts" text-anchor="middle">(x-127.5)/127.5 · 输出 512 维 L2 归一化</text>
+      <path d="M 558 344 L 584 344" class="flow"/>
+      <rect x="588" y="294" width="210" height="100" rx="12" class="box b-green"/>
+      <text x="693" y="318" class="t" text-anchor="middle">JSON 响应</text>
+      <text x="693" y="338" class="tm" text-anchor="middle">feature_vector[512]</text>
+      <text x="693" y="354" class="tm" text-anchor="middle">embedding_model</text>
+      <text x="693" y="370" class="tm" text-anchor="middle">measurements / quality</text>
+      <text x="693" y="386" class="tm" text-anchor="middle">face_detected / elapsed_ms</text>
+      <path d="M 802 344 L 826 344" class="flow"/>
+      <rect x="830" y="294" width="230" height="100" rx="12" class="box b-gray"/>
+      <text x="945" y="318" class="t" text-anchor="middle">Go 侧消费</text>
+      <text x="945" y="338" class="ts" text-anchor="middle">FeatureExtractor.Extract()</text>
+      <text x="945" y="354" class="tm" text-anchor="middle">FeatureExtractResult{</text>
+      <text x="945" y="370" class="tm" text-anchor="middle">FaceDetected, Quality, Measurements,</text>
+      <text x="945" y="386" class="tm" text-anchor="middle">FeatureVector, EmbeddingModel}</text>
+
+      <!-- 兜底说明 -->
+      <rect x="20" y="424" width="1040" height="108" rx="12" class="box b-gray"/>
+      <text x="40" y="448" class="t">模型文件与降级策略</text>
+      <text x="40" y="470" class="ts">· <tspan class="tm">models/face_landmarker.task</tspan>（MediaPipe Tasks，约 3.7MB）：必需；启动时 <tspan class="tm">warmup()</tspan> 预热模型避免首个请求慢。</text>
+      <text x="40" y="490" class="ts">· <tspan class="tm">models/arcface_w600k_r50.onnx</tspan>（InsightFace buffalo_l 的识别模型，166MB）：优先使用，512 维；缺失时 <tspan class="tm">arcface_available()==false</tspan> 回退 EfficientNet-B3（1536 维）。</text>
+      <text x="40" y="510" class="ts">· 回退时 <tspan class="tm">/health</tspan> 返回 embedding_backend 与 embedding_dim，Go 侧 Milvus 集合维度必须同步为 1536（默认 diagnosis_features_v2 是 512，启动时会 DescribeCollection 校验并告警维度不一致）。</text>
+      <text x="40" y="526" class="ts">· 所有推理在本机进程完成，<tspan style="font-weight:700">图片字节不离开本机</tspan>。</text>
+    </svg>
+    <p class="cap"><b>图 9-1</b> 特征提取内部流水线：FaceLandmarker → 质量门控/测量 → 5 点对齐 → ArcFace → JSON</p>
+  </div>
+
+  <h3>为什么选 MediaPipe Tasks + ArcFace，而不是原来的"EfficientNet-B3 一把梭"？</h3>
+  <div class="grid3">
+    <div class="card blue">
+      <h4>MediaPipe FaceLandmarker</h4>
+      <p>Google 维护的 478 点人脸网格模型，直接给出 3D 关键点、人脸框和姿态变换矩阵；可解释的<b>几何测量</b>比黑盒分类特征更符合医学筛查逻辑，还能顺带做质量门控（歪头/模糊/太小直接剔除）。</p>
+    </div>
+    <div class="card teal">
+      <h4>ArcFace w600k_r50</h4>
+      <p>人脸识别领域成熟模型，对同一人脸不同照片输出相近的 512 维 L2 向量（度量学习），做跨图平均和 Milvus 相似病例检索比通用图像特征（EfficientNet-B3 1536 维）语义更匹配。</p>
+    </div>
+    <div class="card amber">
+      <h4>保留 EfficientNet-B3 作兜底</h4>
+      <p>模型文件不在仓库（166MB），新环境没拷贝 ArcFace 时服务仍可启动；Go 侧会探测 Milvus 集合维度并告警。面试可补一句："上线前锁定模型版本，兜底只是开发便利，不应在生产混用两种维度。"</p>
+    </div>
+  </div>
+
+  <div class="why"><b>为什么特征服务和 Go 后端分进程？</b>① Python 的 MediaPipe / ONNX Runtime 生态最成熟；② CPU 密集任务隔离，推理慢或 OOM 不会拖垮 Go 的 HTTP/gRPC 服务；③ 可以独立扩容（多开几个 :8085 或由 Go 侧做客户端负载均衡）；④ 换模型只动一个服务，接口契约是 JSON（<code>/extract</code>），Go 侧 <code>FeatureExtractor.Extract</code> 是唯一适配点。</div>
+</section>
+
+<!-- ============ S10 多图融合 ============ -->
+<section id="s10">
+  <div class="sec-head"><div class="sec-no">10</div><h2>多图融合：逐张门控、跨图平均、剔除可解释</h2></div>
+  <p class="lead">最多 9 张照片，但不是"每张各诊断一次"，而是<b>一次综合诊断</b>：每张先独立过质量门控，合格图纳入；向量平均（L2 归一化）和几何测量平均后只跑一次 RAG、一次评分、一次 LLM。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 400" role="img" aria-label="多图特征聚合">
+      <!-- 输入图片 -->
+      <rect x="20" y="34" width="150" height="190" rx="12" class="box b-blue"/>
+      <text x="95" y="58" class="t" text-anchor="middle">上传 ≤9 张</text>
+      <text x="95" y="82" class="tm" text-anchor="middle">image_path =</text>
+      <text x="95" y="98" class="tm" text-anchor="middle">JSON 数组</text>
+      <text x="95" y="122" class="ts" text-anchor="middle">图片1 … 图片N</text>
+      <text x="95" y="142" class="ts" text-anchor="middle">不向报告暴露</text>
+      <text x="95" y="158" class="ts" text-anchor="middle">文件名/路径</text>
+      <path d="M 174 128 L 204 128" class="flow"/>
+      <rect x="208" y="64" width="196" height="128" rx="12" class="box b-teal"/>
+      <text x="306" y="88" class="t" text-anchor="middle">逐张 /extract</text>
+      <text x="306" y="108" class="tm" text-anchor="middle">FeatureExtractor.Extract()</text>
+      <text x="306" y="126" class="ts" text-anchor="middle">res.FaceDetected</text>
+      <text x="306" y="143" class="ts" text-anchor="middle">res.Quality.Usable</text>
+      <text x="306" y="160" class="ts" text-anchor="middle">res.FeatureVector 非空</text>
+      <text x="306" y="178" class="ts" text-anchor="middle">任一失败记原因 → 剔除</text>
+
+      <!-- 分支 -->
+      <path d="M 408 128 L 440 128" class="flow"/>
+      <rect x="444" y="40" width="216" height="82" rx="12" class="box b-rose"/>
+      <text x="552" y="62" class="t" text-anchor="middle">剔除路径</text>
+      <text x="552" y="82" class="tm" text-anchor="middle">skippedPaths[]</text>
+      <text x="552" y="98" class="tm" text-anchor="middle">skippedReasons[]</text>
+      <text x="552" y="114" class="ts" text-anchor="middle">落库 skipped_images；前端提示</text>
+
+      <rect x="444" y="144" width="216" height="120" rx="12" class="box b-green"/>
+      <text x="552" y="166" class="t" text-anchor="middle">有效路径 used[]</text>
+      <text x="552" y="186" class="ts" text-anchor="middle">vector[512]（已 L2 归一化）</text>
+      <text x="552" y="204" class="ts" text-anchor="middle">measurements（9 key）</text>
+      <text x="552" y="222" class="ts" text-anchor="middle">path / url</text>
+      <text x="552" y="242" class="tm" text-anchor="middle">len(used)==0 → 任务失败</text>
+
+      <path d="M 664 204 L 700 204" class="flow-g"/>
+      <rect x="704" y="128" width="340" height="150" rx="12" class="box b-amber"/>
+      <text x="722" y="152" class="t">跨图聚合</text>
+      <text x="722" y="174" class="tm">avgVector = L2_normalize( Σ u.vector )</text>
+      <text x="722" y="192" class="tm">　（维度不一致的图跳过并记日志）</text>
+      <text x="722" y="212" class="tm">avgMeasurements[k] = Σ u.measurements[k] / n</text>
+      <text x="722" y="232" class="ts">consistencyNote()：匿名汇总“共提交 N 张，M 张参与评估…”</text>
+      <text x="722" y="250" class="ts">→ 用于 LLM 的 ExtraContext（让报告能解释剔除情况）</text>
+      <text x="722" y="268" class="tm">只跑一次 RAG / 评分 / LLM</text>
+
+      <!-- 下方失败分支说明 -->
+      <rect x="20" y="306" width="1024" height="70" rx="12" class="box b-rose"/>
+      <text x="40" y="330" class="t">质量不合格的典型原因（会拼进 error / skippedReasons）</text>
+      <text x="40" y="352" class="ts">“图片2 未检测到人脸”　·　“图片3 人脸区域过小”　·　“图片4 画面模糊”　·　“图片5 偏航角过大”　·　“图片6 特征提取失败: …”</text>
+      <text x="40" y="369" class="ts">全部无效 → pipeline 返回 error → 任务 failed，error_message 带上原因拼接，用户知道该重拍什么样的照片</text>
+    </svg>
+    <p class="cap"><b>图 10-1</b> 多图融合：先剔除再平均，输入 N 张但仍是一份综合结果</p>
+  </div>
+
+  <div class="why"><b>为什么要对特征向量再 L2 归一化？</b>ArcFace 输出本身已是单位向量，但求平均后模长会小于 1；Milvus 用内积（IP）度量相似度，只有重新归一化后，内积才等价于余弦相似度，分数才可解释。几何测量是线性比例，直接算术平均即可。</div>
+</section>
+
+<!-- ============ S11 评分与 LLM ============ -->
+<section id="s11">
+  <div class="sec-head"><div class="sec-no">11</div><h2>规则评分与 LLM 隐私边界：谁决定结论、谁只是润色</h2></div>
+  <p class="lead"><code>common/pkg/scoring.go</code> 是整个诊断结论的<b>唯一来源</b>。5 项几何指标，每项按偏离参考区间程度打 0 / 1 / 2 分，总分 0–10 映射到四级结论；<code>Reasons</code> 记录每个命中项和实际数值。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>指标 key</th><th>医学含义</th><th>0 分（正常）</th><th>1 分（轻度偏离）</th><th>2 分（明显偏离）</th><th>方向</th></tr></thead>
+      <tbody>
+        <tr><td><code>mouth_aperture_ratio</code></td><td>张口度 / 口宽，张口呼吸倾向</td><td>&lt; 0.12</td><td>≥ 0.12</td><td>≥ 0.22</td><td>越大越差 <code>higherIsWorse</code></td></tr>
+        <tr><td><code>lower_face_ratio</code></td><td>面下 1/3 比例，长面型</td><td>&lt; 0.40</td><td>≥ 0.40</td><td>≥ 0.45</td><td>越大越差 <code>higherIsWorse</code></td></tr>
+        <tr><td><code>face_width_height_ratio</code></td><td>面宽 / 面高，长面型</td><td>&gt; 0.68</td><td>≤ 0.68</td><td>≤ 0.62</td><td>越小越差 <code>lowerIsWorse</code></td></tr>
+        <tr><td><code>nasolabial_angle_deg</code></td><td>鼻唇角（3D），上唇上翘</td><td>&gt; 85°</td><td>≤ 85°</td><td>≤ 75°</td><td>越小越差 <code>lowerIsWorse</code></td></tr>
+        <tr><td><code>facial_convexity_angle_deg</code></td><td>面凸角（3D），下颌后缩</td><td>&gt; 155°</td><td>≤ 155°</td><td>≤ 145°</td><td>越小越差 <code>lowerIsWorse</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 560" role="img" aria-label="评分与 LLM 边界图">
+      <!-- 左：评分 -->
+      <rect x="20" y="30" width="190" height="86" rx="10" class="box b-blue"/>
+      <text x="115" y="54" class="t" text-anchor="middle">avgMeasurements</text>
+      <text x="115" y="74" class="ts" text-anchor="middle">map[string]float64</text>
+      <text x="115" y="92" class="ts" text-anchor="middle">5 项评分 key + 4 项辅助</text>
+      <path d="M 214 73 L 244 73" class="flow"/>
+      <rect x="248" y="30" width="220" height="86" rx="10" class="box b-amber"/>
+      <text x="358" y="54" class="t" text-anchor="middle">pkg.ScoreDiagnosis(m)</text>
+      <text x="358" y="74" class="tm" text-anchor="middle">higherIsWorse ×2</text>
+      <text x="358" y="90" class="tm" text-anchor="middle">lowerIsWorse ×3</text>
+      <text x="358" y="106" class="tm" text-anchor="middle">每项 0/1/2 分，累加</text>
+      <path d="M 472 73 L 502 73" class="flow"/>
+
+      <!-- 分数映射 -->
+      <rect x="506" y="24" width="250" height="124" rx="10" class="box b-green"/>
+      <text x="524" y="46" class="t">Score → Level（确定性映射）</text>
+      <text x="524" y="68" class="tm">Score == 0 → 非腺样体面容（IsGlandFace=false）</text>
+      <text x="524" y="86" class="tm">1–2 → 轻度（IsGlandFace=true）</text>
+      <text x="524" y="104" class="tm">3–5 → 中度</text>
+      <text x="524" y="122" class="tm">≥ 6 → 重度</text>
+      <text x="524" y="140" class="ts">Reasons 逐条带实际测量值，可解释</text>
+
+      <!-- 文字生成分支 -->
+      <path d="M 631 148 L 631 176" class="flow"/>
+      <rect x="506" y="180" width="250" height="70" rx="10" class="box"/>
+      <text x="631" y="204" class="t" text-anchor="middle">BuildReportDescription()</text>
+      <text x="631" y="222" class="ts" text-anchor="middle">确定性模板：结论 + 依据 + 测量值 +</text>
+      <text x="631" y="238" class="ts" text-anchor="middle">“建议耳鼻喉科进一步确认” 兜底描述</text>
+
+      <path d="M 358 116 L 358 214 L 502 214" class="flow-a"/>
+      <text x="430" y="204" class="ts" text-anchor="middle">ReportInput 组装</text>
+      <rect x="506" y="268" width="250" height="64" rx="10" class="box b-amber"/>
+      <text x="631" y="292" class="t" text-anchor="middle">DeepSeek.GenerateReport()</text>
+      <text x="631" y="310" class="ts" text-anchor="middle">System: 不得修改结论，只组织语言</text>
+      <text x="631" y="326" class="ts" text-anchor="middle">User: 规则结论+数值+参考病例 JSON</text>
+      <path d="M 756 300 L 800 300" class="flow-r"/>
+      <text x="779" y="290" class="tmr" text-anchor="middle">HTTPS</text>
+
+      <!-- 右：公网边界 -->
+      <rect x="806" y="20" width="254" height="360" rx="14" class="priv-boundary"/>
+      <text x="933" y="44" class="t" text-anchor="middle" style="fill:#be123c">公网 DeepSeek（可选）</text>
+      <rect x="822" y="58" width="222" height="64" rx="8" class="box b-rose"/>
+      <text x="933" y="78" class="tmr" text-anchor="middle">唯一出口：文字 Prompt</text>
+      <text x="933" y="94" class="ts" text-anchor="middle">JSON 化报告输入</text>
+      <text x="933" y="110" class="ts" text-anchor="middle">temperature 低 · 非流式</text>
+      <text x="933" y="140" class="t" text-anchor="middle">能出边界的数据</text>
+      <text x="836" y="162" class="tm">· Level / IsGlandFace / Score</text>
+      <text x="836" y="180" class="tm">· Reasons（文字+数值）</text>
+      <text x="836" y="198" class="tm">· Measurements（纯数字）</text>
+      <text x="836" y="216" class="tm">· ReferenceCases（匿名病例）</text>
+      <text x="836" y="234" class="tm">· ExtraContext（图片1/2 匿名说明）</text>
+      <text x="933" y="268" class="t" text-anchor="middle" style="fill:#be123c">被拦截在边界内（画叉）</text>
+      <text x="836" y="292" class="ts">✕ 图片字节 / Base64</text>
+      <text x="836" y="310" class="ts">✕ 图片文件路径 / 文件名</text>
+      <text x="836" y="328" class="ts">✕ 用户 ID / 用户名 / 手机号</text>
+      <text x="836" y="346" class="ts">✕ 数据库里的原始病例 ID</text>
+      <text x="836" y="366" class="ts" text-anchor="middle">Prompt 由 ReportInput 字段白名单组装</text>
+
+      <!-- 合并 -->
+      <path d="M 631 332 L 631 420 L 360 420" class="flow"/>
+      <path d="M 631 250 L 631 420" class="flow" style="opacity:0"/>
+      <rect x="180" y="400" width="250" height="56" rx="10" class="box b-green"/>
+      <text x="305" y="424" class="t" text-anchor="middle">description 最终文本</text>
+      <text x="305" y="442" class="ts" text-anchor="middle">LLM 成功且非空则用 LLM，否则模板</text>
+      <path d="M 180 428 L 140 428 L 140 470" class="flow" style="opacity:0"/>
+      <rect x="80" y="468" width="430" height="64" rx="10" class="box b-dark"/>
+      <text x="100" y="492" class="tw">结论 = scoring（永远不被 LLM 修改）</text>
+      <text x="100" y="512" class="ts" style="fill:#cbd5e1">描述 = description（模板 或 LLM 润色）→ 写入 diagnosis_result</text>
+      <path d="M 305 456 L 305 464" class="flow"/>
+    </svg>
+    <p class="cap"><b>图 11-1</b> 规则评分决定结论，LLM 只在红色边界外润色文字；边界内只允许白名单字段通过</p>
+  </div>
+
+  <div class="privacy"><b>隐私设计（面试重点）：</b>① 图片只在 Go worker → 本地 Python 特征服务之间以本地文件路径流动，从不上传云端；② DeepSeek 请求由 <code>ReportInput</code> 结构体字段逐个拼装，<b>没有图片、路径、用户 ID 字段</b>，从类型层面杜绝误传；③ 参考病例经 <code>FormatReferenceCases</code> 去掉病例 ID / 用户 ID，只留相似度和等级；④ 多图说明用 "图片1/图片2" 匿名序号；⑤ 未配置 <code>DEEPSEEK_API_KEY</code> 时根本不发外部请求。</div>
+
+  <div class="warn"><b>面试官可能的质疑："LLM 会不会乱改结论？"</b>回答三层：① 结论字段 <code>Level / IsGlandFace</code> 来自 <code>ScoreDiagnosis</code>，LLM 输出只写入 <code>VisualizationDescription</code> 这一个文本字段，代码上没有通路改结论；② System Prompt 明确要求"不得修改结论，只能组织语言"；③ 失败、超时、空响应都回退确定性模板。还可以补一句：真实医疗产品应进一步做输出长度/敏感词校验与医生复核，目前定位是辅助筛查参考。</div>
+</section>
+
+<!-- ============ S12 RAG ============ -->
+<section id="s12">
+  <div class="sec-head"><div class="sec-no">12</div><h2>RAG 检索增强：Milvus 里存什么、怎么查、怎么用</h2></div>
+  <p class="lead">严格说这是一个「相似病例检索 + 文本增强」：把本次人脸的平均向量存进 Milvus，同时召回 Top5 最相似的历史病例等级，作为 LLM 写报告时的参考上下文；它<b>不改变规则评分结论</b>。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 420" role="img" aria-label="RAG 流程与 Milvus 结构">
+      <!-- 左输入 -->
+      <rect x="20" y="40" width="180" height="80" rx="10" class="box b-blue"/>
+      <text x="110" y="64" class="t" text-anchor="middle">avgVector</text>
+      <text x="110" y="84" class="ts" text-anchor="middle">512 维 · L2 归一化</text>
+      <text x="110" y="102" class="ts" text-anchor="middle">来自 ArcFace 跨图平均</text>
+      <path d="M 204 80 L 234 80" class="flow"/>
+
+      <!-- Milvus -->
+      <rect x="238" y="24" width="390" height="206" rx="12" class="box b-violet"/>
+      <text x="256" y="48" class="t">Milvus 2.4 · collection: diagnosis_features_v2</text>
+      <text x="256" y="70" class="tm">Field: id (Int64, autoID, PK)</text>
+      <text x="256" y="88" class="tm">Field: result_id (Int64) · user_id (Int64)</text>
+      <text x="256" y="106" class="tm">Field: level (VarChar)</text>
+      <text x="256" y="124" class="tm">Field: vector (FloatVector, dim = 512)</text>
+      <text x="256" y="148" class="ts">Index：IVF_FLAT，度量方式 IP（内积），nlist = 128</text>
+      <text x="256" y="168" class="ts">归一化向量下：IP 分数 = 余弦相似度 ∈ [-1, 1]</text>
+      <text x="256" y="188" class="ts">启动时 initCollection()：不存在则建表+建索引+LoadCollection；</text>
+      <text x="256" y="206" class="ts">存在则 DescribeCollection 检查实际维度，不一致打错误日志提醒</text>
+      <text x="256" y="222" class="tm">默认集合 512 维；若回退 EfficientNet-B3 需配 1536 并换集合</text>
+
+      <!-- 查询 -->
+      <path d="M 632 90 L 666 90" class="flow"/>
+      <rect x="670" y="40" width="190" height="96" rx="10" class="box b-teal"/>
+      <text x="765" y="64" class="t" text-anchor="middle">SearchSimilar(v, 5)</text>
+      <text x="765" y="84" class="tm" text-anchor="middle">[]float32{512}</text>
+      <text x="765" y="102" class="tm" text-anchor="middle">Search topK=5, metric IP</text>
+      <text x="765" y="120" class="ts" text-anchor="middle">返回 []SearchResult{Score, Level, …}</text>
+
+      <path d="M 864 90 L 898 90" class="flow"/>
+      <rect x="902" y="40" width="158" height="96" rx="10" class="box b-amber"/>
+      <text x="981" y="64" class="t" text-anchor="middle">FormatReferenceCases</text>
+      <text x="981" y="84" class="ts" text-anchor="middle">similarity = Score×100</text>
+      <text x="981" y="102" class="ts" text-anchor="middle">只保留「参考病例N：</text>
+      <text x="981" y="118" class="ts" text-anchor="middle">相似度 xx%，等级 xx」</text>
+
+      <!-- 使用 -->
+      <path d="M 981 140 L 981 190 L 600 190" class="flow" style="opacity:0"/>
+      <rect x="670" y="168" width="390" height="62" rx="10" class="box b-rose"/>
+      <text x="688" y="192" class="t">注入 ReportInput.ReferenceCases → DeepSeek 参考</text>
+      <text x="688" y="212" class="ts">仅影响报告文字表述；无结果 / 检索失败 → “暂无相似病例参考…”</text>
+      <path d="M 632 190 L 666 190" class="flow"/>
+
+      <!-- 回灌 -->
+      <rect x="238" y="278" width="822" height="110" rx="12" class="box b-green"/>
+      <text x="258" y="302" class="t">回灌（知识库积累）：诊断结果落库后 → MilvusClient.InsertFeature(FeatureRecord{ResultID, UserID, Level, Vector})</text>
+      <text x="258" y="324" class="ts">① 新病例一旦完成诊断就进入向量库，下一次诊断就能被召回；② 失败只记日志，不影响本次诊断；</text>
+      <text x="258" y="344" class="ts">③ 冷启动时库为空 → 检索结果为空，系统仍可仅凭规则 + 测量值输出完整报告（RAG 是增强不是依赖）；</text>
+      <text x="258" y="364" class="ts">④ 检索使用平均向量，与入库向量同一空间（同为 ArcFace 512 维、L2 归一化）。</text>
+      <path d="M 430 230 L 430 274" class="flow-g"/>
+      <text x="442" y="258" class="lbl">pipeline 末尾回灌</text>
+    </svg>
+    <p class="cap"><b>图 12-1</b> RAG 闭环：相似检索 → 匿名文本 → LLM 参考；诊断完成后再回灌向量</p>
+  </div>
+
+  <div class="why"><b>为什么用 IP（内积）而不是 L2 距离？</b>向量已做 L2 归一化，此时内积就等于余弦相似度，值越大越相似，直接 <code>score×100</code> 就是百分比，直观好解释；L2 距离还要换算。IVF_FLAT 先粗聚类再精搜，在数据量不大时简单、召回可控；数据量增大可换 HNSW。</div>
+  <div class="warn"><b>已知不足（主动说显专业）：</b>目前 Milvus 里的参考病例没有经过临床标注审核，只是"相似的历史预测"；另外没有做按用户隔离检索（参考文本已匿名，不泄露身份）。如果用于真实医疗，需要由医生标注金标准数据集并定期校准阈值。</div>
+</section>
+
+<!-- ============ S13 数据库 ============ -->
+<section id="s13">
+  <div class="sec-head"><div class="sec-no">13</div><h2>数据库设计：四张表、两个唯一键、一个乐观锁</h2></div>
+  <p class="lead">MySQL 8（库 <code>face</code>）只有 4 张表：<code>user</code>、<code>diagnosis_task</code>、<code>diagnosis_result</code>、<code>diagnosis_cache</code>。改造后删除了 <code>outbox_message</code>、<code>conversation</code>、<code>message</code>。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 610" role="img" aria-label="数据库 ER 图">
+      <!-- user -->
+      <rect x="20" y="40" width="296" height="246" rx="12" class="box b-blue"/>
+      <text x="40" y="66" class="t">user（用户表）</text>
+      <text x="40" y="90" class="tm">PK  id BIGINT UNSIGNED AI</text>
+      <text x="40" y="110" class="tm">UK  username VARCHAR(50)</text>
+      <text x="40" y="130" class="tm">    password VARCHAR(255) bcrypt</text>
+      <text x="40" y="150" class="tm">    name / avatar / email / phone</text>
+      <text x="40" y="170" class="tm">    gender / birthday / address</text>
+      <text x="40" y="190" class="tm">    role VARCHAR(20) default doctor</text>
+      <text x="40" y="210" class="tm">    version INT 乐观锁</text>
+      <text x="40" y="230" class="tm">    create_time / update_time</text>
+      <text x="40" y="250" class="tm">    deleted_at（GORM 软删除）</text>
+      <text x="40" y="272" class="ts">json:"-" 的 Password/Version/DeletedAt 不出网</text>
+
+      <!-- task -->
+      <rect x="380" y="40" width="330" height="290" rx="12" class="box b-amber"/>
+      <text x="400" y="66" class="t">diagnosis_task（任务表 = 持久化队列）</text>
+      <text x="400" y="90" class="tm">PK  id BIGINT UNSIGNED AI</text>
+      <text x="400" y="110" class="tm">UK  task_no VARCHAR(64) 幂等编号</text>
+      <text x="400" y="130" class="tm">    user_id BIGINT UNSIGNED</text>
+      <text x="400" y="150" class="tm">    image_path / image_url VARCHAR(500)</text>
+      <text x="400" y="168" class="tm">　（多图存 JSON 数组字符串）</text>
+      <text x="400" y="188" class="tm">    status TINYINT：0/1/2/3</text>
+      <text x="400" y="208" class="tm">    age / gender（可选）</text>
+      <text x="400" y="228" class="tm">    retry_count / max_retry(default 1)</text>
+      <text x="400" y="248" class="tm">    error_message TEXT</text>
+      <text x="400" y="268" class="tm">    version INT 乐观锁</text>
+      <text x="400" y="288" class="tm">    update_time（判断 processing 超时）</text>
+      <text x="400" y="308" class="tm">    complete_time</text>
+      <text x="400" y="326" class="ts">索引：uk_task_no · idx_user_id · idx_status · idx_create_time</text>
+
+      <!-- result -->
+      <rect x="774" y="40" width="286" height="318" rx="12" class="box b-green"/>
+      <text x="794" y="66" class="t">diagnosis_result（诊断结果）</text>
+      <text x="794" y="90" class="tm">PK  id BIGINT UNSIGNED AI</text>
+      <text x="794" y="110" class="tm">UK  task_id BIGINT UNSIGNED</text>
+      <text x="794" y="130" class="tm">    user_id BIGINT UNSIGNED</text>
+      <text x="794" y="150" class="tm">    image_path / image_url</text>
+      <text x="794" y="168" class="tm">　（JSON 数组，多图）</text>
+      <text x="794" y="188" class="tm">    is_gland_face TINYINT(1)</text>
+      <text x="794" y="208" class="tm">    level VARCHAR(20)</text>
+      <text x="794" y="228" class="tm">    visualization_description TEXT</text>
+      <text x="794" y="248" class="tm">    reference_cases TEXT</text>
+      <text x="794" y="268" class="tm">    skipped_images TEXT JSON</text>
+      <text x="794" y="288" class="tm">    feature_vector_id VARCHAR(100)</text>
+      <text x="794" y="308" class="tm">    version INT · test_time DATETIME</text>
+      <text x="794" y="328" class="ts">索引：uk_task_id · idx_user_id · idx_test_time ·</text>
+      <text x="794" y="346" class="ts">　　　idx_is_gland_face · idx_level</text>
+
+      <!-- cache -->
+      <rect x="20" y="360" width="296" height="120" rx="12" class="box b-violet"/>
+      <text x="40" y="386" class="t">diagnosis_cache（参数缓存表）</text>
+      <text x="40" y="408" class="tm">PK id · UK cache_key VARCHAR(200)</text>
+      <text x="40" y="426" class="tm">cache_value TEXT · expire_time</text>
+      <text x="40" y="446" class="tm">create_time / update_time</text>
+      <text x="40" y="466" class="ts">预留：三级缓存的 MySQL 落盘层</text>
+
+      <!-- 关系线 -->
+      <path d="M 316 150 L 380 150" class="flow"/>
+      <text x="348" y="142" class="lbl" text-anchor="middle">1 : N</text>
+      <text x="348" y="170" class="lbl" text-anchor="middle">user_id</text>
+
+      <path d="M 316 196 L 344 196 L 344 336 L 774 336" class="flow" style="opacity:0"/>
+      <path d="M 710 150 L 774 150" class="flow-g"/>
+      <text x="742" y="142" class="lbl" text-anchor="middle">1 : 1</text>
+      <text x="742" y="170" class="lbl" text-anchor="middle">task_id UK</text>
+
+      <path d="M 316 230 L 344 230 L 344 396 L 794 396 L 794 362" class="flow" style="opacity:0"/>
+      <path d="M 760 340 L 760 380 L 330 380" class="dash"/>
+      <text x="540" y="398" class="lbl" text-anchor="middle">user 1:N result（user_id，查询按用户隔离）</text>
+
+      <!-- Milvus -->
+      <rect x="380" y="470" width="680" height="104" rx="12" class="box b-violet"/>
+      <text x="400" y="496" class="t">Milvus（向量库，非关系型）· collection: diagnosis_features_v2</text>
+      <text x="400" y="518" class="tm">{ id(auto), result_id, user_id, level, vector[512] }　索引 IVF_FLAT / IP</text>
+      <text x="400" y="538" class="ts">与 MySQL 的关联：result_id = diagnosis_result.id；Milvus 只是检索索引，不是真相源，</text>
+      <text x="400" y="556" class="ts">即使 Milvus 丢了，MySQL 里的诊断结果仍完整可用（RAG 失败不阻塞主流程）。</text>
+      <path d="M 900 358 L 900 466" class="dash"/>
+      <text x="912" y="418" class="lbl">result_id</text>
+
+      <text x="40" y="540" class="ts">sql 设计要点：</text>
+      <text x="40" y="560" class="tm">· 所有时间字段 DATETIME</text>
+      <text x="40" y="578" class="tm">· 状态/等级/用户均建索引</text>
+      <text x="40" y="596" class="tm">· 唯一键兜底并发与重试</text>
+    </svg>
+    <p class="cap"><b>图 13-1</b> ER 图：user 1—N task；task 1—1 result（task_id 唯一）；result 1—1 Milvus 向量</p>
+  </div>
+
+  <h3>每个关键设计点怎么讲</h3>
+  <div class="grid2">
+    <div class="card amber">
+      <h4><code>diagnosis_result.task_id</code> 唯一索引</h4>
+      <p>任务重投、恢复扫描重抢占、pipeline 重跑时，数据库层面保证一个任务最多一条结果；配合代码里"先按 task_id 查已有结果，有则跳过保存并补标完成"，实现<b>幂等</b>。</p>
+    </div>
+    <div class="card blue">
+      <h4>乐观锁 <code>version</code></h4>
+      <p>更新 SQL 形如 <code>UPDATE diagnosis_task SET status=1, version=version+1 WHERE id=? AND version=? AND status=?</code>。不加行锁、不阻塞读，靠 <code>RowsAffected</code> 判断是否抢到；并发重复入队时只有一个 worker 能成功。</p>
+    </div>
+    <div class="card green">
+      <h4>查询按 <code>user_id</code> 隔离</h4>
+      <p>结果详情、删除、更新、列表、统计全部带 <code>WHERE user_id = 当前登录用户</code>，越权传别人的 resultId 查不到也删不掉。</p>
+    </div>
+    <div class="card violet">
+      <h4>JSON 字符串存多图</h4>
+      <p><code>image_path / image_url / skipped_images</code> 在多图时存 JSON 数组字符串；<code>parseJSONArrayOrSingle</code> 兼容单值，避免为多图再拆关联表（当前查询模式不需要按单图检索）。</p>
+    </div>
+  </div>
+
+  <div class="warn"><b>旧库升级要做的 DDL（面试可提"我考虑了迁移"）：</b><code>DROP TABLE IF EXISTS outbox_message, conversation, message;</code>；<code>ALTER TABLE diagnosis_result ADD UNIQUE KEY uk_task_id (task_id);</code>；<code>ALTER TABLE diagnosis_task MODIFY max_retry INT NOT NULL DEFAULT 1;</code>。若老表已有重复 task_id，要先清理再建唯一索引。</div>
+</section>
+
+<!-- ============ S14 部署拓扑 ============ -->
+<section id="s14">
+  <div class="sec-head"><div class="sec-no">14</div><h2>部署拓扑：容器、端口与共享卷</h2></div>
+  <p class="lead">开发期可以 <code>make dev</code> 本机起 5 个 Go 进程 + 1 个 Python 进程 + Docker 基础设施；部署期 <code>docker-compose</code> 全部容器化，同一个 bridge 网络 <code>facetest-net</code>，服务间用容器名互访，只有必要端口映射到宿主机。</p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 520" role="img" aria-label="Docker 部署拓扑">
+      <!-- network -->
+      <rect x="14" y="14" width="1052" height="448" rx="16" class="boundary"/>
+      <text x="32" y="38" class="t" style="fill:#0f766e">Docker bridge 网络 facetest-net（容器间用服务名访问）</text>
+
+      <!-- 前端宿主机 -->
+      <rect x="32" y="54" width="230" height="66" rx="10" class="box b-blue"/>
+      <text x="147" y="78" class="t" text-anchor="middle">前端 dev :5174（宿主机）</text>
+      <text x="147" y="98" class="ts" text-anchor="middle">Vite proxy /api → gateway:8080</text>
+      <path d="M 262 87 L 300 87" class="flow-b"/>
+
+      <!-- gateway -->
+      <rect x="304" y="54" width="200" height="66" rx="10" class="box b-violet"/>
+      <text x="404" y="78" class="t" text-anchor="middle">gateway :8080→8080</text>
+      <text x="404" y="98" class="ts" text-anchor="middle">挂载 upload_data:/app/uploads</text>
+      <path d="M 404 120 L 404 144" class="flow"/>
+
+      <!-- 服务行 -->
+      <rect x="32" y="148" width="172" height="72" rx="10" class="box b-teal"/>
+      <text x="118" y="172" class="t" text-anchor="middle">auth :8081</text>
+      <text x="118" y="191" class="tm" text-anchor="middle">auth.Dockerfile</text>
+      <text x="118" y="208" class="ts" text-anchor="middle">依赖 mysql/redis/etcd</text>
+
+      <rect x="220" y="148" width="172" height="72" rx="10" class="box b-teal"/>
+      <text x="306" y="172" class="t" text-anchor="middle">upload :8082</text>
+      <text x="306" y="191" class="tm" text-anchor="middle">upload.Dockerfile</text>
+      <text x="306" y="208" class="ts" text-anchor="middle">挂 upload_data 卷</text>
+
+      <rect x="408" y="148" width="196" height="72" rx="10" class="box b-amber"/>
+      <text x="506" y="172" class="t" text-anchor="middle">diagnosis :8083</text>
+      <text x="506" y="191" class="tm" text-anchor="middle">diagnosis.Dockerfile</text>
+      <text x="506" y="208" class="ts" text-anchor="middle">workers=2 · 挂 upload 卷</text>
+
+      <rect x="620" y="148" width="172" height="72" rx="10" class="box b-teal"/>
+      <text x="706" y="172" class="t" text-anchor="middle">report :8084</text>
+      <text x="706" y="191" class="tm" text-anchor="middle">report.Dockerfile</text>
+      <text x="706" y="208" class="ts" text-anchor="middle">依赖 mysql/etcd</text>
+
+      <rect x="808" y="148" width="232" height="72" rx="10" class="box b-blue"/>
+      <text x="924" y="172" class="t" text-anchor="middle">feature-extractor :8085</text>
+      <text x="924" y="191" class="tm" text-anchor="middle">FastAPI + MediaPipe + ONNX</text>
+      <text x="924" y="208" class="ts" text-anchor="middle">挂载 upload 卷 + models/</text>
+
+      <!-- 中间件 -->
+      <rect x="32" y="272" width="188" height="80" rx="10" class="box b-green"/>
+      <text x="126" y="296" class="t" text-anchor="middle">mysql 8.0</text>
+      <text x="126" y="314" class="ts" text-anchor="middle">3307→3306 · 库 face</text>
+      <text x="126" y="332" class="ts" text-anchor="middle">init.sql 初始化 4 张表</text>
+
+      <rect x="234" y="272" width="160" height="80" rx="10" class="box b-rose"/>
+      <text x="314" y="296" class="t" text-anchor="middle">redis 7</text>
+      <text x="314" y="314" class="ts" text-anchor="middle">6380→6379</text>
+      <text x="314" y="332" class="ts" text-anchor="middle">maxmemory 512mb</text>
+
+      <rect x="408" y="272" width="160" height="80" rx="10" class="box b-gray"/>
+      <text x="488" y="296" class="t" text-anchor="middle">etcd 3.5</text>
+      <text x="488" y="314" class="ts" text-anchor="middle">2379 客户端 / 2380 节点</text>
+      <text x="488" y="332" class="ts" text-anchor="middle">registry key: *.rpc</text>
+
+      <rect x="582" y="272" width="196" height="80" rx="10" class="box b-violet"/>
+      <text x="680" y="296" class="t" text-anchor="middle">milvus 2.4 standalone</text>
+      <text x="680" y="314" class="ts" text-anchor="middle">19530 gRPC · 9091 health</text>
+      <text x="680" y="332" class="ts" text-anchor="middle">依赖 milvus-etcd + minio</text>
+
+      <rect x="792" y="272" width="248" height="80" rx="10" class="box b-gray"/>
+      <text x="916" y="296" class="t" text-anchor="middle">milvus-etcd / milvus-minio</text>
+      <text x="916" y="314" class="ts" text-anchor="middle">内部依赖，不对宿主机暴露业务端口</text>
+      <text x="916" y="332" class="ts" text-anchor="middle">milvus minio 9000/9001 · etcd 2379</text>
+
+      <!-- 卷 -->
+      <rect x="32" y="382" width="500" height="58" rx="10" class="box b-amber"/>
+      <text x="50" y="406" class="t">共享卷 upload_data → /app/uploads</text>
+      <text x="50" y="426" class="ts">upload 写入 · gateway 鉴权读取 · diagnosis/worker 拼路径 · feature-extractor 读取路径对应文件</text>
+      <rect x="552" y="382" width="488" height="58" rx="10" class="box b-blue"/>
+      <text x="570" y="406" class="t">模型卷 ../feature_extractor/models → /app/models</text>
+      <text x="570" y="426" class="ts">face_landmarker.task + arcface_w600k_r50.onnx（.gitignore 忽略 *.onnx，需单独拷贝/下载）</text>
+
+      <!-- 外部 -->
+      <path d="M 1010 350 L 1040 350 L 1040 120 L 1040 120" class="flow-r" style="opacity:0"/>
+      <rect x="820" y="34" width="220" height="0" fill="none"/>
+      <text x="850" y="98" class="ts" style="fill:#be123c">diagnosis 容器 → api.deepseek.com（仅匿名文本）</text>
+    </svg>
+    <p class="cap"><b>图 14-1</b> Docker Compose 部署拓扑与共享卷；容器间通过 facetest-net 内网通信</p>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>组件</th><th>宿主机端口 → 容器端口</th><th>协议</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>前端 Vite</td><td>5174</td><td>HTTP</td><td>开发服务器，<code>/api</code> 代理到 8080</td></tr>
+        <tr><td>gateway</td><td>8080</td><td>HTTP REST</td><td>唯一对外业务入口；Timeout 180s 要大于多图轮询 120s</td></tr>
+        <tr><td>auth / upload / diagnosis / report</td><td>8081 / 8082 / 8083 / 8084</td><td>gRPC</td><td>内部服务，通过 etcd 注册发现；网关从 etcd 解析地址</td></tr>
+        <tr><td>feature-extractor</td><td>8085</td><td>HTTP FastAPI</td><td>本地视觉推理；仅 diagnosis 调用</td></tr>
+        <tr><td>MySQL</td><td>3307 → 3306</td><td>TCP</td><td>业务库 <code>face</code>；容器内服务用 mysql:3306</td></tr>
+        <tr><td>Redis</td><td>6380 → 6379</td><td>RESP</td><td>限流；开启 AOF、allkeys-lru</td></tr>
+        <tr><td>etcd</td><td>2379 / 2380</td><td>HTTP/gRPC</td><td>2379 客户端端口，2380 节点间通信；所有 *.rpc 注册在这里</td></tr>
+        <tr><td>Milvus</td><td>19530 / 9091</td><td>gRPC / HTTP</td><td>向量检索；依赖内部 milvus-etcd 与 milvus-minio</td></tr>
+        <tr><td>DeepSeek</td><td>公网 HTTPS</td><td>HTTPS</td><td>仅 diagnosis 在配置了 API Key 时调用，只发匿名文本</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="why"><b>为什么 etcd 端口 2379 到处都是？</b>因为 yaml 里的 <code>2379</code> 是 <b>etcd 的客户端端口</b>（peer 端口 2380 用于节点间同步）。每个微服务的 <code>Etcd.Hosts</code> 都指向同一个 etcd 服务（容器里是 <code>etcd:2379</code>，本地是 <code>127.0.0.1:2379</code>），只是在不同的 <code>Key</code> 下注册自己（<code>auth.rpc</code> / <code>upload.rpc</code> / <code>diagnosis.rpc</code> / <code>report.rpc</code>）；它跟本机回环地址没关系，也不是"每个服务分配一个端口"。另外 Milvus 自带的 etcd 容器内部也用 2379，但那是 Milvus 的元数据存储，与业务注册中心是两套，仅因同一镜像默认端口相同。</div>
+</section>
+
+<!-- ============ S15 安全隐私 ============ -->
+<section id="s15">
+  <div class="sec-head"><div class="sec-no">15</div><h2>安全与隐私专题：把"隐私优先"讲成可验证的设计</h2></div>
+  <p class="lead">面部照片属于敏感个人信息，面试官很可能顺着问"你怎么保护隐私"。不要只说"我没传图片"，要按<b>数据生命周期</b>讲：采集 → 传输 → 存储 → 使用 → 外发 → 删除。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>阶段</th><th>风险</th><th>项目里的措施</th><th>代码 / 配置位置</th></tr></thead>
+      <tbody>
+        <tr><td>采集</td><td>超大文件、畸形图片、伪装扩展名</td><td>网关 <code>MaxBytesReader</code>（单图 10MB / 多图 100MB / 头像 2MB）+ 上传服务二次校验 + 解码失败直接拒绝，服务端决定扩展名</td><td><code>diagnosis_handler.go</code> · <code>upload_logic.go</code> · <code>storage.go</code></td></tr>
+        <tr><td>传输</td><td>未登录访问、越权访问图片</td><td>JWT 认证；<code>/uploads/**</code> 必须带 token（Header 或 <code>?token=</code>）；<code>Cache-Control: private</code>；<code>nosniff</code></td><td><code>middleware/auth.go</code> · <code>StaticFileHandler</code></td></tr>
+        <tr><td>存储</td><td>EXIF/GPS 泄露、路径穿越、跨用户目录</td><td>重新编码剥离全部元数据；随机 uuid 文件名；目录按 <code>u_&lt;userID&gt;/</code> 隔离；<code>SafeFullPath</code> 防穿越</td><td><code>sanitizeImage()</code> · <code>SafeFullPath()</code></td></tr>
+        <tr><td>使用</td><td>越权引用别人图片做诊断</td><td><code>validateImageOwnership</code> 校验 image_path 必须以当前用户 <code>u_&lt;uid&gt;/</code> 开头；结果所有查询/删除/更新都带 <code>user_id</code></td><td><code>submit_diagnosis_logic.go</code> · <code>diagnosis_logic.go</code></td></tr>
+        <tr><td>外发</td><td>云端模型拿到人脸图片或身份信息</td><td>图片只进本地特征服务；DeepSeek 只收 <code>ReportInput</code> 白名单字段（等级/分数/原因/数值/匿名参考病例）；参考病例格式器去掉 ID；多图用匿名序号；无 Key 不请求</td><td><code>deepseek.go</code> · <code>milvus.go</code> · <code>worker/pipeline.go</code></td></tr>
+        <tr><td>删除</td><td>删库不删图</td><td>单条/批量删除结果时 <code>removeResultImages()</code> 同步删本地图片并防穿越</td><td><code>diagnosis_logic.go</code></td></tr>
+        <tr><td>密钥</td><td>密钥写在 yaml 里入库</td><td><code>.gitignore</code> 忽略配置文件与 <code>*.env</code>；支持 <code>DEEPSEEK_API_KEY</code> / <code>JWT_SECRET</code> / <code>MYSQL_DSN</code> 环境变量覆盖；仓库只留 <code>*.example</code></td><td><code>svc/service_context.go</code> · <code>.gitignore</code></td></tr>
+        <tr><td>密码</td><td>明文存储</td><td>bcrypt 加盐哈希（默认 cost）；兼容旧明文登录后现场升级哈希；<code>Password</code> 字段 <code>json:"-"</code> 不出现在响应</td><td><code>register_logic.go</code> · <code>login_logic.go</code> · <code>models.go</code></td></tr>
+        <tr><td>接口</td><td>刷诊断接口消耗 CPU / LLM 费用</td><td>Redis Lua 滑动窗口限流：每用户 60s 内最多 10 次诊断；Redis 故障 fail-open 不拖垮主业务</td><td><code>rate_limiter.go</code> · <code>submit_diagnosis_logic.go</code></td></tr>
+        <tr><td>查询</td><td>SQL 注入</td><td>GORM 全部参数化查询（<code>Where("username = ?", req.Username)</code>），不拼接用户输入</td><td>各 <code>logic</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 240" role="img" aria-label="数据生命周期隐私图">
+      <text x="24" y="28" class="t">数据生命周期视角：图片的旅程 vs 文本的旅程</text>
+      <!-- 图片线 -->
+      <rect x="24" y="48" width="150" height="56" rx="10" class="box b-blue"/>
+      <text x="99" y="72" class="t" text-anchor="middle">浏览器选图</text>
+      <text x="99" y="90" class="ts" text-anchor="middle">本地预览</text>
+      <path d="M 178 76 L 206 76" class="flow-b"/>
+      <rect x="210" y="48" width="170" height="56" rx="10" class="box b-teal"/>
+      <text x="295" y="72" class="t" text-anchor="middle">upload 清洗落盘</text>
+      <text x="295" y="90" class="ts" text-anchor="middle">去 EXIF · 用户目录</text>
+      <path d="M 384 76 L 412 76" class="flow-b"/>
+      <rect x="416" y="48" width="190" height="56" rx="10" class="box b-blue"/>
+      <text x="511" y="72" class="t" text-anchor="middle">本地 Python 推理</text>
+      <text x="511" y="90" class="ts" text-anchor="middle">只输出向量/数值/质量</text>
+      <path d="M 610 76 L 638 76" class="flow-b"/>
+      <rect x="642" y="48" width="190" height="56" rx="10" class="box b-violet"/>
+      <text x="737" y="72" class="t" text-anchor="middle">Milvus / MySQL</text>
+      <text x="737" y="90" class="ts" text-anchor="middle">向量 + 结果（内部）</text>
+      <path d="M 836 76 L 864 76" class="flow-b"/>
+      <rect x="868" y="48" width="190" height="56" rx="10" class="box b-green"/>
+      <text x="963" y="72" class="t" text-anchor="middle">JWT 鉴权展示</text>
+      <text x="963" y="90" class="ts" text-anchor="middle">仅本人可见</text>
+
+      <!-- 文本线 -->
+      <rect x="416" y="138" width="270" height="64" rx="10" class="box b-rose"/>
+      <text x="551" y="162" class="t" text-anchor="middle">ReportInput（匿名白名单字段）</text>
+      <text x="551" y="180" class="ts" text-anchor="middle">等级/分数/原因/测量值/匿名参考病例</text>
+      <text x="551" y="195" class="ts" text-anchor="middle">无图片 · 无路径 · 无身份</text>
+      <path d="M 690 170 L 760 170" class="flow-r"/>
+      <rect x="764" y="138" width="294" height="64" rx="10" class="box b-rose"/>
+      <text x="911" y="162" class="t" text-anchor="middle" style="fill:#be123c">公网 DeepSeek API</text>
+      <text x="911" y="180" class="ts" text-anchor="middle">返回一段医学描述文本</text>
+      <text x="911" y="195" class="ts" text-anchor="middle">不参与判定，失败回退模板</text>
+      <path d="M 511 108 L 511 134" class="flow-r" style="opacity:0"/>
+      <text x="20" y="170" class="ts">图片线（蓝）：</text>
+      <text x="20" y="188" class="ts">全程在私有边界内</text>
+      <text x="20" y="214" class="ts" style="fill:#be123c">文本线（红）：唯一出网的数据，且字段白名单由 Go 结构体强制约束</text>
+    </svg>
+    <p class="cap"><b>图 15-1</b> 两条数据线：图片永不出内网，外发只有匿名文本</p>
+  </div>
+
+  <div class="warn"><b>主动说局限（比被问出来强）：</b>① <code>?token=</code> 会进入浏览器历史和服务器访问日志，生产可改成短期签名 URL 或 HttpOnly Cookie；② 本地磁盘无磁盘加密、无保留期限自动清理；③ 没有审计日志记录"谁在什么时候访问了哪张图"；④ 演示项目的 DeepSeek 曾被写死在示例配置里，现已改为环境变量注入并清空仓库里的 Key，但真实泄露过的 Key 必须吊销轮换。</div>
+</section>
+
+<!-- ============ S16 函数速查 ============ -->
+<section id="s16">
+  <div class="sec-head"><div class="sec-no">16</div><h2>关键函数速查表：白板上报得出名字</h2></div>
+  <p class="lead">面试官问"这一步具体是哪个函数做的？"时，按这张表答。路径相对 <code>backend/</code>（前端单独标注）。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>步骤</th><th>文件</th><th>函数 / 方法</th><th>做什么（一句话）</th></tr></thead>
+      <tbody>
+        <tr><td>前端登录</td><td><code>front/src/components/Login.vue</code> → <code>utils/request.js</code></td><td>axios 实例 + 拦截器</td><td>POST <code>/login</code>，成功后 <code>localStorage.setItem('token')</code>；后续请求头带 token</td></tr>
+        <tr><td>前端图片 URL</td><td><code>front/src/utils/request.js</code></td><td><code>authImageUrl(url)</code></td><td>给 <code>/uploads/</code> 地址追加 <code>?token=</code></td></tr>
+        <tr><td>前端提交多图</td><td><code>front/src/components/FaceAnalysis.vue</code></td><td><code>analyzeFaces()</code> · <code>syncDisplay()</code> · <code>exportToPDF()</code></td><td>FormData 字段 <code>images</code> 提交；同步展示图并加 token；打印导出</td></tr>
+        <tr><td>网关路由注册</td><td><code>gateway/internal/handler/routes.go</code></td><td><code>RegisterRoutes(server, ctx)</code></td><td>分公开 / 认证 / uploads 三组注册；认证路由用 <code>rest.WithMiddleware(ctx.AuthMiddleware.Handle, …)</code></td></tr>
+        <tr><td>网关鉴权</td><td><code>common/middleware/auth.go</code></td><td><code>(m *AuthMiddleware) Handle</code> · <code>pkg.ParseToken</code> · <code>GetUserID(r)</code></td><td>排除白名单路径；去 Bearer 前缀；解析 JWT；写 <code>X-User-Id</code> 等 header</td></tr>
+        <tr><td>网关多图编排</td><td><code>gateway/internal/handler/analyze_multi_handler.go</code></td><td><code>AnalyzeFaceMultiHandler(ctx)</code></td><td>解析 multipart（≤9 张）→ 逐张 <code>UploadClient.UploadImage</code> → <code>SubmitDiagnosis</code> → 2s 轮询 <code>GetTaskStatus</code> → <code>GetDiagnosisResult</code> → <code>toDiagnosisResultVO</code></td></tr>
+        <tr><td>网关单图编排</td><td><code>gateway/internal/handler/diagnosis_handler.go</code></td><td><code>AnalyzeFaceHandler(ctx)</code></td><td>同上，单字段 <code>image</code>、10MB、轮询 30×2s</td></tr>
+        <tr><td>网关静态文件</td><td><code>gateway/internal/handler/auth_handler.go</code></td><td><code>StaticFileHandler(ctx)</code></td><td>取 token → <code>ParseToken</code> → <code>path.Clean</code> → <code>u_&lt;uid&gt;/</code> 归属 → <code>SafeFullPath</code> → <code>http.ServeFile</code></td></tr>
+        <tr><td>登录</td><td><code>auth/internal/logic/login_logic.go</code></td><td><code>(l *LoginLogic) Login(req)</code></td><td>按用户名查 user → <code>bcrypt.CompareHashAndPassword</code> → <code>pkg.GenerateToken</code>（HS256，72h）</td></tr>
+        <tr><td>注册</td><td><code>auth/internal/logic/register_logic.go</code></td><td><code>(l *RegisterLogic) Register(req)</code></td><td>用户名查重 → bcrypt 哈希 → 插入 user（唯一索引兜底并发）</td></tr>
+        <tr><td>更新资料 / 头像</td><td><code>auth/internal/logic/user_logic.go</code> · <code>upload_avatar_logic.go</code></td><td><code>UpdateUser</code> · <code>UploadAvatar</code> · <code>UploadFromBytesForUser</code></td><td>version 乐观锁更新；头像落 <code>u_&lt;uid&gt;/</code> 并去 EXIF</td></tr>
+        <tr><td>上传图片</td><td><code>upload/internal/logic/upload_logic.go</code></td><td><code>(l *UploadImageLogic) UploadImage(req)</code></td><td>校验大小与 UserId → <code>FileStorage.UploadFromBytesForUser</code></td></tr>
+        <tr><td>图片清洗落盘</td><td><code>common/pkg/storage.go</code></td><td><code>sanitizeImage(data)</code> · <code>save(data, userID)</code> · <code>UploadFromBytesForUser()</code> · <code>SafeFullPath()</code></td><td>解码重编码去 EXIF；随机 uuid；按 <code>u_&lt;uid&gt;/YYYY/MM</code> 落盘；防穿越</td></tr>
+        <tr><td>提交诊断</td><td><code>diagnosis/internal/logic/submit_diagnosis_logic.go</code></td><td><code>(l *SubmitDiagnosisLogic) SubmitDiagnosis(req)</code> · <code>validateImageOwnership()</code></td><td>校验归属 → Redis 限流（60s/10 次）→ <code>INSERT diagnosis_task(pending)</code> → <code>Enqueuer.Enqueue(task.ID)</code> → 返回 taskId/taskNo</td></tr>
+        <tr><td>入队</td><td><code>diagnosis/internal/worker/worker.go</code></td><td><code>(w *Worker) Enqueue(taskID)</code></td><td>非阻塞写入 <code>chan uint64</code>（容量 128）；满则留 pending 等恢复扫描</td></tr>
+        <tr><td>工作池启动 / 停止</td><td>同上 · <code>diagnosis/diagnosis.go</code></td><td><code>worker.NewWorker</code> · <code>Start()</code> · <code>Stop()</code> · <code>workerLoop(id)</code></td><td>起 N 个 worker goroutine + recoverLoop；优雅退出 <code>close(stopCh); wg.Wait()</code></td></tr>
+        <tr><td>恢复扫描</td><td>同上</td><td><code>recoverLoop()</code> · <code>scanAndEnqueue(staleBefore)</code></td><td>启动立即扫 + 每 15s 扫 pending 与 <code>update_time &lt; now-5min</code> 的 processing，重新 Enqueue</td></tr>
+        <tr><td>任务抢占与执行</td><td>同上</td><td><code>processTask(workerID, taskID)</code> · <code>markFailed(taskID, msg)</code></td><td>recover panic；校验状态；乐观锁 <code>WHERE id,version,status</code> 抢占；失败写 failed</td></tr>
+        <tr><td>诊断流水线</td><td><code>diagnosis/internal/worker/pipeline.go</code></td><td><code>executeDiagnosisPipeline(task)</code> · <code>extractFeaturesMulti(ctx, paths, urls)</code></td><td>逐张提取+门控 → 跨图平均 → RAG → 规则评分 → 报告文字 → 幂等落库 → Milvus 回灌 → 标完成</td></tr>
+        <tr><td>特征服务客户端</td><td><code>common/pkg/feature_extractor.go</code></td><td><code>(f *FeatureExtractor) Extract(ctx, fullPath)</code></td><td>multipart POST <code>/extract</code>，解析 JSON 为 <code>FeatureExtractResult</code>（含 FaceDetected / Quality / Measurements / FeatureVector）</td></tr>
+        <tr><td>特征服务接口</td><td><code>feature_extractor/app/main.py</code></td><td><code>extract(image)</code> · <code>warmup()</code> · <code>health()</code></td><td>PIL 解码 → <code>facemesh.extract_measurements</code> → <code>embedding.extract_embedding</code> → JSON</td></tr>
+        <tr><td>FaceLandmarker</td><td><code>feature_extractor/app/facemesh.py</code></td><td><code>extract_measurements(image)</code> · <code>_assess_quality()</code> · <code>_blur_score()</code> · <code>_estimate_pose()</code> · <code>_angle3()</code></td><td>MediaPipe detect → 478 点 → 9 项测量 + 4 项质量门控 + 5 点 align_points</td></tr>
+        <tr><td>ArcFace</td><td><code>feature_extractor/app/embedding.py</code></td><td><code>extract_embedding(image, align_points, bbox)</code> · <code>_align_face()</code> · <code>_extract_arcface()</code> · <code>arcface_available()</code></td><td>5 点相似变换对齐 112×112 → ONNX 推理 → L2 归一化 512 维；缺失回退 EfficientNet-B3</td></tr>
+        <tr><td>规则评分</td><td><code>common/pkg/scoring.go</code></td><td><code>ScoreDiagnosis(m)</code> · <code>higherIsWorse</code> · <code>lowerIsWorse</code> · <code>BuildReportDescription()</code></td><td>5 项各 0/1/2 分 → Score/Level/IsGlandFace/Reasons；模板描述兜底</td></tr>
+        <tr><td>LLM 润色</td><td><code>common/pkg/deepseek.go</code></td><td><code>(dc *DeepSeekClient) GenerateReport(ctx, ReportInput)</code> · <code>ChatCompletion()</code></td><td>白名单字段组装 Prompt → <code>api.deepseek.com/v1/chat/completions</code> → 取文本，失败返回 error 由上层兜底</td></tr>
+        <tr><td>RAG</td><td><code>common/pkg/milvus.go</code></td><td><code>SearchSimilar(ctx, vec, 5)</code> · <code>InsertFeature(ctx, record)</code> · <code>FormatReferenceCases(results)</code> · <code>initCollection()</code></td><td>IP 内积 Top5 检索；结果脱敏成文本；诊断完成后回灌向量</td></tr>
+        <tr><td>状态 / 取结果 / 删除</td><td><code>diagnosis/internal/logic/diagnosis_logic.go</code></td><td><code>GetTaskStatus</code> · <code>GetDiagnosisResult</code> · <code>ListDiagnosisResults</code> · <code>DeleteDiagnosisResult</code> · <code>BatchDeleteResults</code> · <code>removeResultImages()</code></td><td>返回 status+resultId；按 resultId+userId 取详情；删除级联删图</td></tr>
+        <tr><td>导出</td><td><code>report/internal/logic/report_logic.go</code></td><td><code>ExportExcel</code> · <code>ExportPDF</code> · <code>queryResults</code> · <code>generateHTMLReport</code></td><td>excelize 生成 xlsx；生成可打印 HTML（前端补 token 后另存 PDF）</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ S17 选型为什么 ============ -->
+<section id="s17">
+  <div class="sec-head"><div class="sec-no">17</div><h2>技术选型与架构取舍：为什么是现在这样</h2></div>
+  <p class="lead">这一节是拉开差距的地方。面试官不只想知道"你用了什么"，更想知道"你为什么不用另一个"。尤其是 <b>为什么把 RabbitMQ + Outbox 删掉</b>，要能讲成一次有理有据的架构演进，而不是"太麻烦所以删了"。</p>
+
+  <h3>17.1 改造前后对比：Outbox + RabbitMQ → 进程内工作池</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 1080 470" role="img" aria-label="改造前后对比">
+      <!-- 左：旧 -->
+      <rect x="16" y="30" width="510" height="420" rx="14" class="box b-gray"/>
+      <text x="36" y="56" class="t">改造前：MySQL + Outbox + RabbitMQ + DLX</text>
+      <rect x="36" y="74" width="180" height="52" rx="8" class="box b-violet"/>
+      <text x="126" y="96" class="ts" text-anchor="middle">SubmitDiagnosis</text>
+      <text x="126" y="112" class="tm" text-anchor="middle">一个 MySQL 事务</text>
+      <path d="M 220 100 L 248 100" class="flow"/>
+      <rect x="252" y="74" width="252" height="52" rx="8" class="box b-green"/>
+      <text x="378" y="94" class="tm" text-anchor="middle">INSERT diagnosis_task +</text>
+      <text x="378" y="110" class="tm" text-anchor="middle">INSERT outbox_message(待发送)</text>
+      <path d="M 378 130 L 378 160" class="flow"/>
+      <rect x="252" y="164" width="252" height="54" rx="8" class="box b-amber"/>
+      <text x="378" y="186" class="ts" text-anchor="middle">Outbox 中继器：每 2s 扫 status=0</text>
+      <text x="378" y="204" class="tm" text-anchor="middle">投递 RabbitMQ → 标记已发送/指数退避</text>
+      <path d="M 378 222 L 378 252" class="flow"/>
+      <rect x="252" y="256" width="252" height="54" rx="8" class="box b-rose"/>
+      <text x="378" y="278" class="ts" text-anchor="middle">RabbitMQ（exchange/queue）</text>
+      <text x="378" y="296" class="tm" text-anchor="middle">Nack → DLX 死信队列兜底</text>
+      <path d="M 378 314 L 378 344" class="flow"/>
+      <rect x="252" y="348" width="252" height="54" rx="8" class="box b-teal"/>
+      <text x="378" y="370" class="ts" text-anchor="middle">diagnosis consumer</text>
+      <text x="378" y="388" class="tm" text-anchor="middle">幂等检查 → 乐观锁抢占 → pipeline</text>
+      <text x="36" y="376" class="ts">解决的问题：</text>
+      <text x="36" y="396" class="ts">「写库」和「发消息」跨系统，</text>
+      <text x="36" y="414" class="ts">需要 Outbox 做本地消息表</text>
+      <text x="36" y="432" class="ts">来近似原子，失败靠重试与死信</text>
+
+      <!-- 箭头 -->
+      <path d="M 532 240 L 566 240" class="flow-g"/>
+      <text x="549" y="226" class="lbl" text-anchor="middle">演进</text>
+
+      <!-- 右：新 -->
+      <rect x="572" y="30" width="492" height="420" rx="14" class="box b-blue"/>
+      <text x="592" y="56" class="t">改造后：任务表即队列 + 进程内工作池</text>
+      <rect x="592" y="74" width="196" height="52" rx="8" class="box b-violet"/>
+      <text x="690" y="96" class="ts" text-anchor="middle">SubmitDiagnosis</text>
+      <text x="690" y="112" class="tm" text-anchor="middle">校验归属 → 限流</text>
+      <path d="M 792 100 L 820 100" class="flow"/>
+      <rect x="824" y="74" width="220" height="52" rx="8" class="box b-green"/>
+      <text x="934" y="94" class="tm" text-anchor="middle">INSERT diagnosis_task(pending)</text>
+      <text x="934" y="110" class="ts" text-anchor="middle">持久化成功 = 任务不会丢</text>
+      <path d="M 934 130 L 934 160" class="flow"/>
+      <rect x="824" y="164" width="220" height="54" rx="8" class="box b-amber"/>
+      <text x="934" y="186" class="tm" text-anchor="middle">Enqueue(taskID) → chan 128</text>
+      <text x="934" y="204" class="ts" text-anchor="middle">进程内调度，零网络、零序列化</text>
+      <path d="M 934 222 L 934 252" class="flow"/>
+      <rect x="824" y="256" width="220" height="54" rx="8" class="box b-teal"/>
+      <text x="934" y="278" class="ts" text-anchor="middle">worker ×2：乐观锁抢占</text>
+      <text x="934" y="296" class="tm" text-anchor="middle">executeDiagnosisPipeline</text>
+      <path d="M 824 290 L 788 290" class="flow-a"/>
+      <rect x="592" y="252" width="192" height="76" rx="8" class="box b-gray"/>
+      <text x="688" y="274" class="ts" text-anchor="middle">recoverLoop 每 15s</text>
+      <text x="688" y="292" class="tm" text-anchor="middle">扫 pending / 超时 processing</text>
+      <text x="688" y="308" class="tm" text-anchor="middle">重新 Enqueue（兜底）</text>
+      <text x="592" y="360" class="ts">保留的可靠性手段：</text>
+      <text x="592" y="380" class="ts">· 任务表持久化（重启不丢）</text>
+      <text x="592" y="398" class="ts">· 乐观锁抢占（同任务不并发执行）</text>
+      <text x="592" y="416" class="ts">· task_id 唯一 + 先查后写（幂等）</text>
+      <text x="592" y="434" class="ts">· panic recover / markFailed（故障隔离）</text>
+    </svg>
+    <p class="cap"><b>图 17-1</b> 去掉 MQ 与 Outbox 后，用「持久化任务表 + 乐观锁 + 恢复扫描 + 幂等」覆盖同样的可靠性需求</p>
+  </div>
+
+  <div class="why"><b>一段可以直接说给面试官的话：</b>"原方案用 RabbitMQ + Outbox 是为了解决『数据库写任务』和『发消息』不在一个事务里的问题，用本地消息表保证最终一致。但复盘后发现，我们这个项目是单实例部署、任务量不大，而引入 MQ 的代价是：多一个中间件、多一张 Outbox 表、多个中继扫描和死信消费者、还要处理消息重复与重试。其实任务表本身已经是持久化的：提交时同步写库，成功就代表任务不会丢；之后入内存 channel 只是加速调度，崩溃了就靠启动扫描和每 15 秒的恢复扫描重新入队；并发用 version 乐观锁保证只有一个 worker 执行；重复执行靠 diagnosis_result.task_id 唯一索引幂等。这样在单机下达到了同样的『不丢、不重、可恢复』，代码和维护成本都降了。如果未来诊断服务要多实例水平扩展，我会把 channel 抽象成分布式队列（Redis Stream / NATS / RabbitMQ），pipeline 和业务逻辑不需要改。"</div>
+
+  <h3>17.2 常见"为什么不用 X"速答表</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>选择</th><th>为什么不用替代方案</th><th>什么时候该换</th></tr></thead>
+      <tbody>
+        <tr><td>go-zero（rest + zrpc）</td><td>自带 HTTP 路由、gRPC 服务端、etcd 服务发现、日志/限流/配置加载，省掉自己拼 net/http + grpc；国内 Go 微服务生态成熟。相比 Gin：go-zero 的 zrpc 与 service 自动注册省事；相比纯 gRPC：网关需要 REST 给浏览器。</td><td>团队更熟悉 Kratos / Gin + 自建 registry 时可换，架构不变</td></tr>
+        <tr><td>gRPC + Protobuf</td><td>服务间接口强类型、有代码生成、二进制体积小、性能好；比 HTTP JSON 更适合内部高频 RPC。代价是需要维护 proto 和重新生成代码。</td><td>服务很少或只内部简单调用时可退回 HTTP</td></tr>
+        <tr><td>etcd 做注册中心</td><td>与 go-zero zrpc 原生集成，Key 即租约，服务上线自动注册、下线自动摘除；比写死 IP:Port 或 Nginx 静态 upstream 更适合微服务动态扩缩容。</td><td>K8s 环境可直接用 Service DNS，etcd 可省</td></tr>
+        <tr><td>JWT 无状态认证</td><td>网关本地验签，不用每次请求 RPC 回 auth 或查 Redis；适合多服务无状态横向扩展。代价是无法强制作废。</td><td>需要强登出/踢人时加 Redis 黑名单或换 Session + Redis</td></tr>
+        <tr><td>Redis Lua 限流</td><td>滑窗的"删旧+计数+写入"必须原子，Lua 在 Redis 单线程里一次执行完；相比应用内存限流，多实例共享；相比 Redis 事务（MULTI）Lua 能读中间结果做条件判断。</td><td>网关层也可用 go-zero limit，但业务级"每用户每分钟诊断 N 次"仍适合 Redis 统一限</td></tr>
+        <tr><td>规则评分 + LLM 润色</td><td>医疗结论要可解释、可复现，不能让 LLM 改判；LLM 只负责把结论和数值写成通顺文本，没 Key 也能跑。相比纯 LLM：无幻觉、可审计、无隐私外发图片、成本低。</td><td>未来有标注数据时可用模型给出概率评分作为规则补充，但仍保留规则兜底</td></tr>
+        <tr><td>MediaPipe Tasks + ArcFace</td><td>MediaPipe 478 点提供可解释几何量+姿态质量门控；ArcFace 是人脸识别成熟度量模型，512 维适合跨图平均与相似检索。相比旧方案只用 EfficientNet-B3（通用图像特征 1536 维），与"人脸身份/形态相似"语义更匹配，且多一个质量门控环节。</td><td>有 GPU 与标注数据时可微调专用医学模型，但特征服务契约不变</td></tr>
+        <tr><td>Milvus 向量库</td><td>专门做 ANN 检索、支持多种索引与度量方式；MySQL 存 JSON 向量做暴力相似度在数据量大时太慢。这里只用于 RAG 增强，失败可降级。</td><td>数据量 < 几万且想省组件时，可先用内存/PostgreSQL pgvector</td></tr>
+        <tr><td>DeepSeek API</td><td>纯文本润色任务不需要大算力自建；OpenAI 兼容接口便宜易接。由于只传匿名文本，不违背隐私目标。</td><td>对数据出境极敏感时可换本地小参数 LLM（如 Qwen 本地部署），接口仍是 GenerateReport</td></tr>
+        <tr><td>Python FastAPI 独立服务</td><td>视觉/ONNX 生态在 Python；进程隔离 CPU 密集任务、可独立扩容与换模型；HTTP JSON 契约简单。相比嵌入 Go（cgo）：避免 Go 调 Python/C++ 的复杂度。</td><td>延迟极度敏感时可上 Triton/TensorRT 服务化，接口不变</td></tr>
+        <tr><td>excelize 生成 Excel</td><td>Go 原生库直接生成 xlsx，无需前端 SheetJS；导出在服务端统一权限与筛选条件。</td><td>需要复杂图表/模板时可换模板引擎</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ S18 高频追问 ============ -->
+<section id="s18">
+  <div class="sec-head"><div class="sec-no">18</div><h2>高频追问 22 题：面试官真正想听什么</h2></div>
+  <p class="lead">点击展开答案。每题都按「结论 → 机制 → 取舍/局限」组织，适合直接背关键词，不要逐字背句子。</p>
+
+  <details open>
+    <summary>1. 先整体说一下这个项目（1 分钟电梯陈述）</summary>
+    <div class="ans"><p>这是一个面向儿童腺样体面容辅助筛查的 Web 系统。用户上传多张面部照片，系统在本地用 MediaPipe FaceLandmarker 做 478 点关键点、姿态和清晰度质量门控与几何测量，用 ArcFace 提取 512 维特征，跨有效图平均后到 Milvus 检索相似匿名病例，再用确定性规则给 5 项面部比例打 0–10 分定级，最后由 DeepSeek 只把结论和数值润色成报告文字，结果落 MySQL 并支持历史记录、统计和导出。架构是 Vue 3 前端 → go-zero 网关 → 四个 gRPC 微服务（认证/上传/诊断/报告）+ 独立 Python 特征服务，核心取舍是「图片不出本地、判定靠规则、单机用进程内工作池替代 MQ」。</p></div>
+  </details>
+
+  <details>
+    <summary>2. gateway.yaml 里各个服务 etcd 地址为什么端口都是 2379？</summary>
+    <div class="ans"><p>因为 2379 是 <b>etcd 的客户端端口</b>，所有服务连的是同一个注册中心，只是注册在不同的 key 下：<code>auth.rpc</code>、<code>upload.rpc</code>、<code>diagnosis.rpc</code>、<code>report.rpc</code>。它和"每个服务分一个回环端口"无关。etcd 的 2380 是节点间 peer 通信端口，一般不要暴露给业务。Milvus 自带的 <code>milvus-etcd</code> 容器内部也用 2379，但那是 Milvus 元数据存储，和业务注册中心是两套独立组件。</p></div>
+  </details>
+
+  <details>
+    <summary>3. 为什么网关要轮询，而不是让 worker 处理完通知前端？</summary>
+    <div class="ans"><p>浏览器请求是「一次请求等一个结果」的同步语义，而诊断是异步重计算。网关收到提交后拿到 taskId，在 handler 里每 2 秒调 <code>GetTaskStatus</code>，最长等 90s/120s，完成后再用 <code>resultId</code> 调 <code>GetDiagnosisResult</code> 返回。轮询不需要维护长连接或回调地址，网关无状态、易重试；而且轮询超时也不影响任务——任务照常在工作池里跑完落库，只是那次 HTTP 返回 <code>processing</code>。缺点是占用一个 HTTP 连接和 goroutine，更长远的方案是 SSE/WebSocket 或前端定时轮询。</p></div>
+  </details>
+
+  <details>
+    <summary>4. 为什么提交诊断只写 task 表就返回，图片和任务会不会不一致？</summary>
+    <div class="ans"><p>上传和提交是两个 RPC，但顺序固定：先逐张上传成功拿到路径，再提交任务。任务里只存已经落盘的路径；<code>validateImageOwnership</code> 校验路径归属当前用户。写库成功后才入队，所以「任务存在」一定意味着「图片已存在」。如果上传成功但提交失败，磁盘上会留下孤儿图片（这是个小缺陷，可用定时清理无引用文件解决）；反过来不会出现任务指向不存在图片的正常路径（特征服务失败会剔除或报错 <code>failed</code>）。</p></div>
+  </details>
+
+  <details>
+    <summary>5. 进程内工作池怎么保证任务不丢？进程重启怎么办？</summary>
+    <div class="ans"><p>任务在入队之前已经 <code>INSERT diagnosis_task(status=0)</code>，表是持久化真相源。重启时内存 channel 数据确实丢了，但 <code>recoverLoop</code> 启动立即 <code>scanAndEnqueue</code>：把 <code>status IN (0,1)</code> 的任务重新入队；其中 processing 的任务只有在 <code>update_time &lt; now-5min</code>（视为上次执行中途崩溃遗留）时才允许重新抢占。所以重启后未完成任务会继续跑。<code>Diagnosis.Workers</code> 只影响并发度，不影响可靠性。</p></div>
+  </details>
+
+  <details>
+    <summary>6. 同一条任务会不会被两个 worker 同时执行？</summary>
+    <div class="ans"><p>不会（在正常与超时判定范围内）。<code>processTask</code> 先读任务，若已是 <code>processing</code> 且 <code>time.Since(UpdateTime) &lt; 5min</code> 直接返回；否则执行带条件的更新：<code>WHERE id=? AND version=? AND status=?</code>，同时 <code>version=version+1, status=1</code>。数据库行锁保证只有一个请求的 <code>RowsAffected==1</code>，其他 worker 为 0 就安全退出。这就是乐观锁 CAS。极端情况下一个 worker 卡住超过 5 分钟会被另一个重抢，此时靠 <code>diagnosis_result.task_id</code> 唯一索引和先查后写做幂等兜底。</p></div>
+  </details>
+
+  <details>
+    <summary>7. 如果任务处理一半 panic 或失败，会发生什么？</summary>
+    <div class="ans"><p><code>processTask</code> 用 <code>defer recover()</code> 捕获 panic，调用 <code>markFailed(taskID, ...)</code> 把任务标记为 <code>failed</code>，写入截断到 1000 字符的错误信息；pipeline 返回普通 error 也一样走 <code>markFailed</code>。更新条件有 <code>status &lt;&gt; completed</code>，不会覆盖成功任务。单个任务失败不影响其他任务；<code>MaxRetry</code> 默认 1，因为多数失败是图片质量/人脸问题，自动重试无意义，用户重新上传即可；如果是系统恢复后的重抢占，<code>retry_count</code> 只是记录。</p></div>
+  </details>
+
+  <details>
+    <summary>8. 队列满了怎么办？为什么用 chan 而不是无界队列？</summary>
+    <div class="ans"><p><code>Enqueue</code> 用 <code>select { case w.queue &lt;- taskID: default: log }</code> 非阻塞投递，容量 128。满了任务不丢，它已经是数据库里的 pending，恢复扫描每 15 秒会重新入队。用有界 channel 是为了背压：避免无限堆积任务导致内存爆炸或 worker 长时间排队；提交接口本身不受影响，永远毫秒级返回。</p></div>
+  </details>
+
+  <details>
+    <summary>9. 消费端是怎么保证「最终一致」的？</summary>
+    <div class="ans"><p>先厘清：这里没有跨服务的数据副本需要同步，一致性指「任务状态、诊断结果、向量库」最终对齐。保证手段：① 任务状态迁移全部走数据库条件更新；② 结果写入以 <code>task_id</code> 唯一键幂等，代码先查再写；③ 任务 completed 在结果写入之后更新，失败则 failed；④ Milvus 回灌和 RAG 检索都定义为 best-effort，失败只记日志，不影响 MySQL 主结果（所以 Milvus 短暂不可用不会让诊断失败，最多参考病例为空）；⑤ 恢复扫描保证滞留任务被重新驱动。最终每条任务都会收敛到 completed 或 failed。</p></div>
+  </details>
+
+  <details>
+    <summary>10. Outbox 原本保证了哪两个操作的原子性？现在不用了怎么补？</summary>
+    <div class="ans"><p>Outbox 模式解决的是「<b>写业务表（创建诊断任务）</b>」和「<b>发送消息到 MQ</b>」这两个跨系统操作无法放在同一个事务里的问题：同一 MySQL 事务里写 task + outbox_message，中继器再扫表投递 MQ，保证不丢消息。现在不用 MQ 了，发送动作变成写库成功后的进程内 <code>Enqueue</code>，即使入队失败或进程崩溃，任务还在表里，恢复扫描会重新入队，所以不再需要 Outbox 这张表来弥补跨系统原子性。注意：如果要继续用 MQ，Outbox 仍然是对的方案。</p></div>
+  </details>
+
+  <details>
+    <summary>11. 什么时候你会把 RabbitMQ/Outbox 加回来？</summary>
+    <div class="ans"><p>出现以下情况之一：① 诊断服务要多实例水平扩展，需要跨进程分发任务（channel 只在单进程内）；② 任务量明显增大，需要削峰填谷、优先级队列、延迟重试、死信人工处理；③ 下游消费者变多（比如诊断完成后再通知报告生成、推送、审计）；④ 需要多语言消费者。届时把 <code>TaskEnqueuer</code> 接口换成 Redis Stream / NATS / RabbitMQ 实现，pipeline 不用动——这也是我保留 <code>Enqueuer</code> 接口解耦的原因。</p></div>
+  </details>
+
+  <details>
+    <summary>12. 为什么 Redis 限流抛异常时选择放行（fail-open）？</summary>
+    <div class="ans"><p>限流是保护性措施，不是业务正确性前提。Redis 故障时如果 fail-closed 拒绝所有请求，等于把整个诊断功能变不可用，可用性风险更大；fail-open 让业务继续，最坏是被刷诊断消耗 CPU。如果要更稳可以加本地令牌桶作为二级限流，或在网关层加 IP 级限流。另外 <code>Allow</code> 用 Lua 保证 <code>ZREMRANGEBYSCORE + ZCARD + ZADD + EXPIRE</code> 原子执行，key 是 <code>rate_limit:diagnosis:user_&lt;id&gt;</code>，窗口 60 秒、最多 10 次。</p></div>
+  </details>
+
+  <details>
+    <summary>13. 图片上传为什么必须重新编码？直接存原图不行吗？</summary>
+    <div class="ans"><p>直接存原图至少有四类风险：① EXIF 里可能包含 GPS 位置、拍摄设备、时间，属于敏感元数据泄露；② 原文件可能是伪装成 jpg 的脚本/畸形文件，解码重编码能确保真的是一张合法图片；③ 重新生成文件名（uuid）并由服务端决定扩展名，避免用户文件名带来的路径/双扩展名问题；④ 统一成 JPEG(q=90) 或 PNG，后续读取稳定。代价是损失一点画质和耗时几十毫秒，对 10MB 以内的面部照片可以接受。重编码后的文件落入 <code>u_&lt;userID&gt;/YYYY/MM/&lt;uuid&gt;</code>，天然按用户隔离。</p></div>
+  </details>
+
+  <details>
+    <summary>14. 怎么防止用户 A 看到/删除用户 B 的图片和结果？</summary>
+    <div class="ans"><p>分三层：① 静态文件：<code>StaticFileHandler</code> 验 JWT 后，路径以 <code>u_</code> 开头则必须是 <code>u_&lt;claims.UserID&gt;/</code> 前缀，否则 403；② 提交诊断：<code>validateImageOwnership</code> 校验 image_path 每个路径都以当前用户 <code>u_&lt;uid&gt;/</code> 开头，防止引用他人图片；③ 结果操作：查询/详情/更新/删除/批量删除 SQL 全部带 <code>WHERE user_id = ?</code>，越权 ID 查不到。另外 <code>path.Clean</code> + <code>SafeFullPath</code> 防 <code>../</code> 路径穿越。</p></div>
+  </details>
+
+  <details>
+    <summary>15. DeepSeek 到底能拿到什么？会不会通过参考病例反推出是谁？</summary>
+    <div class="ans"><p>只能拿到 <code>ReportInput</code> 的字段：规则等级 Level、IsGlandFace、Score、Reasons（如"鼻唇角 78°，轻度偏离参考范围…"）、Measurements 数值 map、ReferenceCases 文本、ExtraContext 多图匿名说明。没有图片、没有图片路径/文件名、没有 userID/用户名、没有数据库病例 ID。参考病例经 <code>FormatReferenceCases</code> 只保留"参考病例N：相似度 xx%，等级 xx"，多图说明是"图片1/图片2"。Prompt 由结构体字段白名单拼装，不是把数据库记录整条 JSON 序列化过去。</p></div>
+  </details>
+
+  <details>
+    <summary>16. 规则阈值怎么来的？怎么证明它准？</summary>
+    <div class="ans"><p>坦诚说：当前阈值来自常见正畸/耳鼻喉面部比例的经验区间，是<b>可解释的初始版本</b>，集中定义在 <code>scoring.go</code> 顶部便于调整；项目还没有临床金标准验证，所以定位是"辅助筛查参考"，报告里也写明建议鼻咽镜或影像学确认。如果继续做：需要收集医生标注的面部照片 + 金标准诊断（鼻咽镜/X 光），做阈值 ROC 校准，或者训练一个校准过的分类模型输出概率，但保留规则作为可解释基线，并按年龄/性别分层校准。</p></div>
+  </details>
+
+  <details>
+    <summary>17. 为什么特征向量要跨图平均？多张不同角度照片平均不会丢信息吗？</summary>
+    <div class="ans"><p>这些照片拍的是同一个人，ArcFace 的 embedding 对同一个体应该接近，平均相当于多帧降噪；而且每张都先过了姿态/清晰度门控，只剩合格图参与。平均后重新 L2 归一化，再作为一次查询向量做 RAG，能降低单张偶然误差。几何测量是线性比例，平均也合理；同时保留 <code>skippedImages</code> 让用户知道哪些照片没被采用。更复杂的做法是按质量加权平均或对角度分组，但当前实现简单可解释。</p></div>
+  </details>
+
+  <details>
+    <summary>18. ArcFace 输出 512 维是怎么来的？为什么可以做内积？</summary>
+    <div class="ans"><p>先用 FaceLandmarker 的 5 个关键点（双眼中心、鼻尖、左右嘴角）通过 <code>cv2.estimateAffinePartial2D</code> 求相似变换矩阵，把原图 <code>warpAffine</code> 对齐到 ArcFace 标准的 112×112 模板；按 <code>(x-127.5)/127.5</code> 归一化输入 ONNX 模型 w600k_r50，得到 512 维特征后做 L2 归一化。因为向量是单位长度，Milvus 用内积 IP 时 <code>dot(a,b) = cos(a,b)</code>，越接近 1 越相似，所以 <code>Score×100</code> 直接就是相似度百分比。</p></div>
+  </details>
+
+  <details>
+    <summary>19. MediaPipe 的质量门控具体怎么做？阈值拍脑袋吗？</summary>
+    <div class="ans"><p>FaceLandmarker 输出 478 个 3D 关键点后计算：人脸框面积占比 <code>face_area_ratio ≥ 0.03</code>；用 <code>cv2.solvePnP</code> 估计头部姿态，<code>|yaw| ≤ 25°、|pitch| ≤ 20°</code>；灰度图拉普拉斯方差 <code>blur_score ≥ 30</code>。四个阈值是工程经验值，写在 <code>facemesh.py</code> 常量里便于调参。任何一项不通过返回 <code>usable=false + reason</code>，Go 侧 <code>extractFeaturesMulti</code> 把它记入 <code>skippedReasons</code> 并排除该图，同时不把这张图算进特征平均。</p></div>
+  </details>
+
+  <details>
+    <summary>20. 如果特征服务挂了，诊断会怎样？为什么不再 Mock 兜底？</summary>
+    <div class="ans"><p><code>FeatureExtractor.Enabled=true</code> 但服务不可达时，<code>Extract</code> 返回错误，该图被记为"特征提取失败"并剔除；全部图失败则任务 <code>failed</code>，API 返回明确的错误原因。之前 Mock 兜底（随机向量/假测量值）会让系统在模型没就绪时"假装能诊断"，产生毫无医学意义的结论，这是主动删掉的：宁可失败得诚实，也不要成功得虚假。另外 Milvus 和 LLM 这两个"增强型"依赖是被设计为可降级的：检索失败→参考病例为空；LLM 失败→模板描述，这两者不影响核心诊断。</p></div>
+  </details>
+
+  <details>
+    <summary>21. 诊断超时时间怎么定？网关 Timeout 为什么是 180s？</summary>
+    <div class="ans"><p>多重超时分层：网关 HTTP server <code>Timeout: 180000ms</code>；多图 handler 内 <code>resultCtx</code> 120s，轮询 45 次 × 2s；单图 90s（30×2s）；诊断 pipeline 总超时 180s；发往各服务 RPC 单独设置（上传 30s、提交 10s、取结果/列表 10s、导出 60s）；特征 HTTP 客户端默认 60s。原则是"外层超时 ≥ 内层轮询总时长"，否则网关会先把请求掐断返回 503，用户拿不到 processing 兜底。每张图本地推理约几百毫秒到几秒，9 张图 + LLM 通常也在几十秒内完成。</p></div>
+  </details>
+
+  <details>
+    <summary>22. 这个项目如果要上生产/更高并发，你会怎么改？</summary>
+    <div class="ans"><p>按优先级：① 调度：诊断服务多实例时把 channel 换成 Redis Stream / NATS / MQ，保留 Enqueue 接口；② 存储：本地磁盘换对象存储（OSS/S3），图片访问用短期签名 URL 替代 <code>?token=</code>；③ 推理：特征服务横向扩容 + GPU/TensorRT，或批量推理；④ 数据库：结果与任务表按时间归档，读多写少可加缓存；⑤ 可观测性：Prometheus 指标（任务耗时、失败率、队列长度）、OpenTelemetry 链路追踪、审计日志；⑥ 安全合规：HTTPS、密钥托管、数据保留期限与用户注销即删除、操作审计；⑦ 算法：医生标注数据校准阈值/训练模型，保留规则兜底与人工复核流程。</p></div>
+  </details>
+</section>
+
+<!-- ============ S19 口播稿 ============ -->
+<section id="s19">
+  <div class="sec-head"><div class="sec-no">19</div><h2>白板口播稿：照着讲就能撑住场</h2></div>
+  <p class="lead">下面的稿子按"手指到哪、嘴说到哪"编排，方括号是对应的动作。不要逐字背，记住每段的<b>起承转合</b>即可。</p>
+
+  <h3>19.1 五分钟版（画 3 张图）</h3>
+  <div class="script">
+    <p><span class="step">[0:00–0:40 画总图 · 指左上]</span> 我先花一分钟画个总览。这个项目叫 faceTest，是一个儿童腺样体面容辅助筛查系统。最上面是 Vue 3 前端，所有请求经过 go-zero 网关；网关后面是四个 gRPC 微服务：认证、上传、诊断、报告，它们通过 etcd 注册发现；数据层有 MySQL、Redis、Milvus 和本地磁盘；另外诊断服务会调用一个独立的 Python 特征服务。右边红色框是公网 DeepSeek，<b>它是唯一的外部出口，而且只收匿名文字，图片全程不出本地边界</b>。</p>
+
+    <p><span class="step">[0:40–2:10 画主线 · 沿链路走]</span> 我沿着一次多图分析讲。用户在 FaceAnalysis 里选最多 9 张照片，表单提交到网关的 <code>/deepseek/analyzeMulti</code>。网关先用 <code>AuthMiddleware</code> 验 JWT，拿到 userId，然后逐张调上传服务的 <code>UploadImage</code>；上传服务会把图片解码重编码去掉 EXIF，按 <code>u_&lt;用户ID&gt;/年/月/uuid</code> 落盘，返回路径。接着网关调诊断服务的 <code>SubmitDiagnosis</code>：先校验路径属于当前用户、Redis Lua 滑动窗口限流，然后<b>只写一条 diagnosis_task（status=0 pending）</b>，把 taskID 放进进程内 channel，立刻返回。网关随后每 2 秒轮询 <code>GetTaskStatus</code>。</p>
+
+    <p><span class="step">[2:10–3:40 画 worker 与流水线]</span> 诊断服务内部有一个工作池，默认 2 个 worker。worker 用乐观锁 <code>WHERE id AND version AND status</code> 把任务抢成 processing，然后跑 <code>executeDiagnosisPipeline</code>：第一步逐张调 Python <code>/extract</code>，MediaPipe FaceLandmarker 出 478 个关键点，先过质量门控——人脸太小、歪头、模糊的直接剔除并记录原因，合格的做几何测量和 ArcFace 512 维特征；第二步跨图平均向量并重新 L2 归一化，平均测量值；第三步把平均向量拿到 Milvus 搜 Top5 相似病例；第四步用 <code>ScoreDiagnosis</code> 做<b>规则评分</b>，5 项指标每项 0/1/2 分，总分定成非腺样体面容/轻/中/重度；第五步 DeepSeek 只根据规则结论和数值写描述，没 Key 或失败就用模板；最后把结果写入 diagnosis_result，task_id 有唯一索引防重复，向量回灌 Milvus，任务标 completed。网关轮询到 status=2 和 resultId，再精确取结果返回前端。</p>
+
+    <p><span class="step">[3:40–5:00 收亮点]</span> 这个项目我认为有三个设计点：第一，<b>判定与表达分离</b>——结论是可解释的规则给的，LLM 只润色文字，不会改结论，也不碰图片；第二，<b>隐私优先</b>——上传即去 EXIF、按用户目录隔离、图片访问要 JWT 且校验归属，删除结果级联删图，外发给 DeepSeek 的字段是结构体白名单拼出来的；第三，<b>架构做减法</b>——单机部署下我删掉了 RabbitMQ 和 Outbox，用「任务表持久化 + 进程内工作池 + 乐观锁抢占 + 启动和每 15 秒恢复扫描 + task_id 唯一幂等」达到不丢不重可恢复；将来多实例部署时只需要把 channel 换成分布式队列。这就是整个项目。</p>
+  </div>
+
+  <h3>19.2 十五分钟版展开提示（按追问深入）</h3>
+  <div class="grid2">
+    <div class="card blue">
+      <h4>2–6 分钟：网关与安全</h4>
+      <p>指着总图讲三类路由：公开 / 认证 / uploads。讲 JWT 无状态与 72h 过期、中间件排除列表、<code>X-User-Id</code> 注入、统一 <code>{code,msg,data}</code>。画图 4-2 讲 <code>StaticFileHandler</code> 四道校验，以及前端为什么需要 <code>authImageUrl()</code> 加 <code>?token=</code>。补一句：axios 拦截器发裸 token，中间件兼容 Bearer 与裸 token。</p>
+    </div>
+    <div class="card amber">
+      <h4>6–10 分钟：诊断服务</h4>
+      <p>画图 7-1 状态机，再画图 7-2 工作池。重点讲三个兜底：写库先于入队、启动/15s 恢复扫描、5 分钟 stale 重抢占；一个并发保护：乐观锁 CAS；一个幂等：task_id 唯一 + 先查后写；一个故障隔离：panic recover + markFailed。最后补充"何时换回 MQ"。</p>
+    </div>
+    <div class="card teal">
+      <h4>10–13 分钟：视觉与决策</h4>
+      <p>画图 9-1 特征流水线：FaceLandmarker → 质量门控四阈值 → 9 项测量 → 5 点对齐 → ArcFace 512 维 L2。画图 11-1：规则评分表 5 项阈值与分级，强调确定性；LLM 在红框外只拿 <code>ReportInput</code> 白名单字段。画图 12-1 简述 Milvus 集合 schema、IVF_FLAT + IP、Top5、回灌闭环。</p>
+    </div>
+    <div class="card violet">
+      <h4>13–15 分钟：数据与演进</h4>
+      <p>画 ER 图：四张表、两个唯一键（task_no、task_id）、version 乐观锁、user_id 隔离、多图 JSON 字段。讲升级 DDL。最后主动说局限：规则阈值未临床校准、本地磁盘单点、<code>?token=</code> 进日志、单机队列多实例需替换、无审计日志，并给出对应演进路线。</p>
+    </div>
+  </div>
+
+  <div class="say">如果今天只记住一句话，我希望是："图片留在本地，结论交给规则，文字交给 LLM 润色，任务表就是队列。"</div>
+</section>
+
+<!-- ============ S20 亮点与局限 ============ -->
+<section id="s20">
+  <div class="sec-head"><div class="sec-no">20</div><h2>一页纸速记卡：亮点、局限与追问防线</h2></div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1080 300" role="img" aria-label="一页纸速记卡">
+      <text x="24" y="30" class="t">一张图背完全链路（白板最后 30 秒复述用）</text>
+      <g>
+        <rect x="20" y="52" width="130" height="64" rx="10" class="box b-blue"/>
+        <text x="85" y="76" class="t" text-anchor="middle">Vue 3</text>
+        <text x="85" y="94" class="ts" text-anchor="middle">FormData → /api</text>
+        <text x="85" y="108" class="tm" text-anchor="middle">authImageUrl(?token)</text>
+        <path d="M 154 84 L 176 84" class="flow-b"/>
+
+        <rect x="180" y="52" width="150" height="64" rx="10" class="box b-violet"/>
+        <text x="255" y="74" class="t" text-anchor="middle">gateway :8080</text>
+        <text x="255" y="92" class="ts" text-anchor="middle">JWT 中间件 · 编排</text>
+        <text x="255" y="108" class="tm" text-anchor="middle">analyzeMulti · 轮询</text>
+        <path d="M 334 84 L 356 84" class="flow"/>
+
+        <rect x="360" y="52" width="140" height="64" rx="10" class="box b-teal"/>
+        <text x="430" y="74" class="t" text-anchor="middle">upload :8082</text>
+        <text x="430" y="92" class="ts" text-anchor="middle">去 EXIF · 随机名</text>
+        <text x="430" y="108" class="tm" text-anchor="middle">u_&lt;uid&gt;/Y/M/uuid</text>
+        <path d="M 504 84 L 526 84" class="flow"/>
+
+        <rect x="530" y="52" width="176" height="64" rx="10" class="box b-amber"/>
+        <text x="618" y="74" class="t" text-anchor="middle">diagnosis :8083</text>
+        <text x="618" y="92" class="ts" text-anchor="middle">写 task(pending) → Enqueue</text>
+        <text x="618" y="108" class="tm" text-anchor="middle">乐观锁 claim · 恢复扫描</text>
+        <path d="M 710 84 L 732 84" class="flow"/>
+
+        <rect x="736" y="52" width="152" height="64" rx="10" class="box b-blue"/>
+        <text x="812" y="74" class="t" text-anchor="middle">feature :8085</text>
+        <text x="812" y="92" class="ts" text-anchor="middle">FaceLandmarker 478</text>
+        <text x="812" y="108" class="ts" text-anchor="middle">+ ArcFace 512</text>
+        <path d="M 892 84 L 914 84" class="flow"/>
+
+        <rect x="918" y="52" width="142" height="64" rx="10" class="box b-green"/>
+        <text x="989" y="74" class="t" text-anchor="middle">结果落库</text>
+        <text x="989" y="92" class="ts" text-anchor="middle">result(task_id UK)</text>
+        <text x="989" y="108" class="ts" text-anchor="middle">Milvus 回灌</text>
+      </g>
+
+      <!-- 下排：判定链 -->
+      <rect x="20" y="150" width="1040" height="56" rx="10" class="box b-amber"/>
+      <text x="40" y="174" class="t">判定链（不含 LLM）：measurements 9项 → ScoreDiagnosis 5项×0/1/2 → Score 0–10 → 非腺样体/轻度/中度/重度 → Reasons</text>
+      <text x="40" y="194" class="ts">表达链（可选）：ReportInput{结论+数值+匿名参考病例} → DeepSeek GenerateReport → VisualizationDescription；失败/无Key → BuildReportDescription 模板</text>
+
+      <!-- 底排：护栏 -->
+      <rect x="20" y="224" width="250" height="56" rx="10" class="box b-rose"/>
+      <text x="145" y="246" class="t" text-anchor="middle">隐私护栏</text>
+      <text x="145" y="266" class="ts" text-anchor="middle">图片本机处理 · 外发仅白名单文本</text>
+
+      <rect x="286" y="224" width="250" height="56" rx="10" class="box b-green"/>
+      <text x="411" y="246" class="t" text-anchor="middle">可靠性护栏</text>
+      <text x="411" y="266" class="ts" text-anchor="middle">持久化任务表 · CAS 抢占 · 恢复扫描 · 幂等</text>
+
+      <rect x="552" y="224" width="250" height="56" rx="10" class="box b-violet"/>
+      <text x="677" y="246" class="t" text-anchor="middle">并发/流量护栏</text>
+      <text x="677" y="266" class="ts" text-anchor="middle">Redis Lua 限流 · 有界 channel · 超时分层</text>
+
+      <rect x="818" y="224" width="242" height="56" rx="10" class="box b-blue"/>
+      <text x="939" y="246" class="t" text-anchor="middle">安全护栏</text>
+      <text x="939" y="266" class="ts" text-anchor="middle">JWT · 归属校验 · 防穿越 · 去 EXIF</text>
+    </svg>
+    <p class="cap"><b>图 20-1</b> 一页纸速记卡：主链路 + 判定链 + 四类护栏</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card green">
+      <h4>可以主动讲的亮点</h4>
+      <ul>
+        <li><b>判定权与表达权分离</b>：规则决定结论，LLM 只润色；无 Key 仍能完整产出报告。</li>
+        <li><b>隐私落到代码</b>：白名单结构体、去 EXIF、用户目录隔离、JWT 图片鉴权、级联删图。</li>
+        <li><b>去掉 MQ/Outbox 的架构减法</b>：用持久化任务表 + 乐观锁 + 恢复扫描 + 唯一键幂等，讲清边界与何时换回。</li>
+        <li><b>质量门控先于推理</b>：不合格照片带着原因被剔除，不让垃圾输入污染平均结果。</li>
+        <li><b>精确取结果</b>：<code>GetTaskStatus</code> 返回 <code>result_id</code>，避免并发提交时按"最新一条"取错结果。</li>
+        <li><b>分层超时</b>：网关 180s > 多图轮询 120s > 子 RPC 独立超时，等待超时返回 processing 不丢任务。</li>
+      </ul>
+    </div>
+    <div class="card rose">
+      <h4>坦诚承认的局限</h4>
+      <ul>
+        <li>规则阈值是经验值，未经临床标注数据校准，不能当诊断结论，只能辅助筛查参考。</li>
+        <li>本地磁盘是单点，多实例共享文件需要对象存储或共享卷；<code>?token=</code> 会进访问日志。</li>
+        <li>进程内队列只适用于单诊断实例，多实例需要分布式队列；<code>processing</code> 5 分钟超时重抢在超长任务下可能重复执行（靠幂等兜底）。</li>
+        <li>JWT 无状态，登出不能服务端强制作废；缺少审计日志、保留期限自动清理。</li>
+        <li>ArcFace 模型 166MB 未入库，新环境需手动放置；兜底 EfficientNet 1536 维与默认 Milvus 512 维不兼容，需要同步改配置。</li>
+        <li>RAG 库里的"参考病例"是历史预测，不是医生确诊金标准。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="why"><b>最后的心态提示：</b>面试官不指望一个课程/个人项目完美无缺。你只要做到三件事——<b>链路讲得清</b>（知道每一步调谁、写哪张表）、<b>取舍讲得出</b>（为什么这样做、代价是什么）、<b>局限讲得明</b>（知道哪里不够、下一步怎么改），这个项目就已经讲赢了大多数人。</div>
+</section>
+
+</div>
+</body>
+</html>
+
+</div>
+</body>
+</html>

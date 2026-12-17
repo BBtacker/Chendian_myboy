@@ -32,16 +32,9 @@ ReportRpc:
       - etcd:2379
     Key: report.rpc
 
-MySQL:
-  DataSource: "root:your-mysql-password@tcp(mysql:3306)/face?charset=utf8mb4&parseTime=True&loc=Local"
-
 Upload:
   BasePath: "/app/uploads"
   BaseURL: "http://gateway-service:8080/uploads"
-
-DeepSeek:
-  APIKey: "sk-your-deepseek-api-key"
-  Model: "deepseek-chat"
 
 Redis:
   Host: redis:6379
@@ -53,4 +46,5 @@ Log:
   Level: info
 
 JWT:
+  # 建议通过环境变量 JWT_SECRET 注入
   Secret: "your-jwt-secret"
