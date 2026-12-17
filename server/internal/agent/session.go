@@ -1,11 +1,12 @@
 package agent
 
 import (
+	"database/sql"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // 会话窗口参数（与旧 MVP1 保持一致）
@@ -21,10 +22,10 @@ const MaxSessionsPerUser = 15
 // 借鉴 DeepSeek Harness 的 Session Log 思想：用户/助手/工具/系统事件均留痕，可回放与审计。
 // 对话维度（agent_chat_sessions）由本 store 一并管理：CRUD + 上限滚动删除。
 type SessionStore struct {
-	db *gorm.DB
+	db *sql.DB
 }
 
-func NewSessionStore(db *gorm.DB) *SessionStore {
+func NewSessionStore(db *sql.DB) *SessionStore {
 	return &SessionStore{db: db}
 }
 
@@ -35,24 +36,35 @@ func (s *SessionStore) CreateSession(userID uint, title string, recordID uint) (
 	if title == "" {
 		title = model.DefaultSessionTitle
 	}
-	sess := &model.AgentChatSession{
-		UserID:   userID,
-		Title:    title,
-		RecordID: recordID,
-	}
-	if err := s.db.Create(sess).Error; err != nil {
+	now := time.Now()
+	res, err := s.db.Exec(
+		"INSERT INTO agent_chat_sessions (user_id, title, record_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+		userID, title, recordID, now, now,
+	)
+	if err != nil {
 		return nil, err
 	}
-	return sess, nil
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	return &model.AgentChatSession{
+		ID:        uint(id),
+		UserID:    userID,
+		Title:     title,
+		RecordID:  recordID,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}, nil
 }
 
 // GetSession 读取某用户的对话；不存在返回错误。
 func (s *SessionStore) GetSession(userID, sessionID uint) (*model.AgentChatSession, error) {
-	var sess model.AgentChatSession
-	if err := s.db.Where("id = ? AND user_id = ?", sessionID, userID).First(&sess).Error; err != nil {
-		return nil, err
-	}
-	return &sess, nil
+	row := s.db.QueryRow(
+		"SELECT "+model.AgentChatSessionCols+" FROM agent_chat_sessions WHERE id = ? AND user_id = ?",
+		sessionID, userID,
+	)
+	return model.ScanAgentChatSession(row)
 }
 
 // ListSessions 返回该用户的对话列表（按更新时间倒序，最近活跃在前）。
@@ -60,9 +72,25 @@ func (s *SessionStore) ListSessions(userID uint, limit int) []model.AgentChatSes
 	if limit <= 0 {
 		limit = MaxSessionsPerUser
 	}
-	var rows []model.AgentChatSession
-	s.db.Where("user_id = ?", userID).Order("updated_at DESC, id DESC").Limit(limit).Find(&rows)
-	return rows
+	rows, err := s.db.Query(
+		"SELECT "+model.AgentChatSessionCols+" FROM agent_chat_sessions WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?",
+		userID, limit,
+	)
+	if err != nil {
+		log.Printf("[Agent][Session] 查询对话列表失败: %v", err)
+		return []model.AgentChatSession{}
+	}
+	defer rows.Close()
+	out := []model.AgentChatSession{}
+	for rows.Next() {
+		sess, err := model.ScanAgentChatSession(rows)
+		if err != nil {
+			log.Printf("[Agent][Session] 扫描对话失败: %v", err)
+			continue
+		}
+		out = append(out, *sess)
+	}
+	return out
 }
 
 // RenameSession 修改对话标题。
@@ -70,21 +98,23 @@ func (s *SessionStore) RenameSession(userID, sessionID uint, title string) error
 	if title == "" {
 		title = model.DefaultSessionTitle
 	}
-	return s.db.Model(&model.AgentChatSession{}).
-		Where("id = ? AND user_id = ?", sessionID, userID).
-		Update("title", title).Error
+	_, err := s.db.Exec(
+		"UPDATE agent_chat_sessions SET title = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+		title, time.Now(), sessionID, userID,
+	)
+	return err
 }
 
 // DeleteSession 删除某对话及其全部消息，返回是否确实删除了该对话。
 func (s *SessionStore) DeleteSession(userID, sessionID uint) (bool, error) {
-	res := s.db.Where("id = ? AND user_id = ?", sessionID, userID).Delete(&model.AgentChatSession{})
-	if res.Error != nil {
-		return false, res.Error
+	res, err := s.db.Exec("DELETE FROM agent_chat_sessions WHERE id = ? AND user_id = ?", sessionID, userID)
+	if err != nil {
+		return false, err
 	}
-	if res.RowsAffected == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return false, nil
 	}
-	if err := s.db.Where("session_id = ?", sessionID).Delete(&model.AgentConversation{}).Error; err != nil {
+	if _, err := s.db.Exec("DELETE FROM agent_conversations WHERE session_id = ?", sessionID); err != nil {
 		log.Printf("[Agent][Session] 删除对话消息失败: %v", err)
 	}
 	return true, nil
@@ -92,16 +122,25 @@ func (s *SessionStore) DeleteSession(userID, sessionID uint) (bool, error) {
 
 // TrimSessions 滚动删除超限的老对话：按 updated_at 保留最近 max 个，其余连同消息删除。
 // 返回被删除对话的标题列表（供前端提示"已自动删除最早对话"）。
-// 注意：全量取回后在 Go 内切片，避免 GORM Offset 无 Limit 在 MySQL 下的兼容问题。
 func (s *SessionStore) TrimSessions(userID uint, max int) []string {
 	removed := []string{}
-	var all []model.AgentChatSession
-	if err := s.db.Where("user_id = ?", userID).
-		Order("updated_at DESC, id DESC").
-		Find(&all).Error; err != nil {
+	rows, err := s.db.Query(
+		"SELECT "+model.AgentChatSessionCols+" FROM agent_chat_sessions WHERE user_id = ? ORDER BY updated_at DESC, id DESC",
+		userID,
+	)
+	if err != nil {
 		log.Printf("[Agent][Session] 滚动删除查询失败: %v", err)
 		return removed
 	}
+	var all []model.AgentChatSession
+	for rows.Next() {
+		sess, err := model.ScanAgentChatSession(rows)
+		if err != nil {
+			continue
+		}
+		all = append(all, *sess)
+	}
+	rows.Close()
 	if len(all) <= max {
 		return removed
 	}
@@ -116,7 +155,9 @@ func (s *SessionStore) TrimSessions(userID uint, max int) []string {
 
 // Touch 更新对话的活跃时间（每次问答后调用，保证列表按最近活跃排序）。
 func (s *SessionStore) Touch(sessionID uint) {
-	s.db.Model(&model.AgentChatSession{}).Where("id = ?", sessionID).Update("updated_at", time.Now())
+	if _, err := s.db.Exec("UPDATE agent_chat_sessions SET updated_at = ? WHERE id = ?", time.Now(), sessionID); err != nil {
+		log.Printf("[Agent][Session] 更新对话活跃时间失败: %v", err)
+	}
 }
 
 // SaveTitle 保存 AI 生成的对话标题。
@@ -124,23 +165,31 @@ func (s *SessionStore) SaveTitle(sessionID uint, title string) error {
 	if title == "" {
 		return nil
 	}
-	return s.db.Model(&model.AgentChatSession{}).Where("id = ?", sessionID).Update("title", title).Error
+	_, err := s.db.Exec("UPDATE agent_chat_sessions SET title = ?, updated_at = ? WHERE id = ?", title, time.Now(), sessionID)
+	return err
 }
 
 // ---------- 消息读写（按对话维度） ----------
 
-// SaveUser 保存用户提问，返回消息 ID（用于窗口读取时排除本条）。
-func (s *SessionStore) SaveUser(userID, sessionID uint, content string) (uint, error) {
-	msg := &model.AgentConversation{
-		UserID:    userID,
-		SessionID: sessionID,
-		Role:      "user",
-		Content:   content,
-	}
-	if err := s.db.Create(msg).Error; err != nil {
+// insertMessage 写入一条对话消息，返回消息 ID。
+func (s *SessionStore) insertMessage(userID, sessionID uint, role, content string) (uint, error) {
+	res, err := s.db.Exec(
+		"INSERT INTO agent_conversations (user_id, session_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)",
+		userID, sessionID, role, content, time.Now(),
+	)
+	if err != nil {
 		return 0, err
 	}
-	return msg.ID, nil
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	return uint(id), nil
+}
+
+// SaveUser 保存用户提问，返回消息 ID（用于窗口读取时排除本条）。
+func (s *SessionStore) SaveUser(userID, sessionID uint, content string) (uint, error) {
+	return s.insertMessage(userID, sessionID, "user", content)
 }
 
 // SaveAssistant 保存助手回答（失败仅记日志，不阻断用户）。
@@ -148,13 +197,7 @@ func (s *SessionStore) SaveAssistant(userID, sessionID uint, content string) {
 	if content == "" {
 		return
 	}
-	msg := &model.AgentConversation{
-		UserID:    userID,
-		SessionID: sessionID,
-		Role:      "assistant",
-		Content:   content,
-	}
-	if err := s.db.Create(msg).Error; err != nil {
+	if _, err := s.insertMessage(userID, sessionID, "assistant", content); err != nil {
 		log.Printf("[Agent][Session] 保存助手回答失败: %v", err)
 	}
 }
@@ -164,40 +207,58 @@ func (s *SessionStore) SaveTool(userID, sessionID uint, content string) {
 	if content == "" {
 		return
 	}
-	msg := &model.AgentConversation{
-		UserID:    userID,
-		SessionID: sessionID,
-		Role:      "tool",
-		Content:   content,
-	}
-	if err := s.db.Create(msg).Error; err != nil {
+	if _, err := s.insertMessage(userID, sessionID, "tool", content); err != nil {
 		log.Printf("[Agent][Session] 保存工具调用失败: %v", err)
 	}
 }
 
-// sessionMsgQuery 构造按用户+对话过滤的消息查询（仅 user/assistant 参与上下文）。
-func (s *SessionStore) sessionMsgQuery(userID, sessionID, excludeMsgID uint) *gorm.DB {
-	q := s.db.Where("user_id = ? AND session_id = ? AND role IN ?", userID, sessionID, []string{"user", "assistant"})
-	if excludeMsgID != 0 {
-		q = q.Where("id < ?", excludeMsgID)
+// placeholders 生成 n 个逗号分隔的 ? 占位符。
+func placeholders(n int) string {
+	if n <= 0 {
+		return ""
 	}
-	return q
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
 }
 
-// ascRows 按 id 升序返回（查询本身倒序取窗口，这里翻回正序）。
-func ascRows(q *gorm.DB, limit int) []model.AgentConversation {
-	var rows []model.AgentConversation
-	q.Order("id DESC").Limit(limit).Find(&rows)
-	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
-		rows[i], rows[j] = rows[j], rows[i]
+// ascRows 读取消息（查询倒序取窗口，再翻回正序）。
+func (s *SessionStore) ascRows(userID, sessionID, excludeMsgID uint, limit int) []model.AgentConversation {
+	if limit <= 0 {
+		limit = 50
 	}
-	return rows
+	query := "SELECT " + model.AgentConversationCols + " FROM agent_conversations WHERE user_id = ? AND session_id = ? AND role IN ('user','assistant')"
+	args := []any{userID, sessionID}
+	if excludeMsgID != 0 {
+		query += " AND id < ?"
+		args = append(args, excludeMsgID)
+	}
+	query += " ORDER BY id DESC LIMIT ?"
+	args = append(args, limit)
+
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		log.Printf("[Agent][Session] 查询对话历史失败: %v", err)
+		return nil
+	}
+	defer rows.Close()
+	out := []model.AgentConversation{}
+	for rows.Next() {
+		m, err := model.ScanAgentConversation(rows)
+		if err != nil {
+			continue
+		}
+		out = append(out, *m)
+	}
+	// 反转成正序
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
 }
 
 // LoadContextRows 读取一段会话历史（时间正序），用于多轮上下文组装与压缩。
 // 返回最近 keepFull 条完整原文，以及更早的 overflow 条（超出的裁掉，防无限膨胀）。
 func (s *SessionStore) LoadContextRows(userID, sessionID, excludeMsgID uint, keepFull, overflowCap int) (recent []model.AgentConversation, overflow []model.AgentConversation) {
-	rows := ascRows(s.sessionMsgQuery(userID, sessionID, excludeMsgID), keepFull+overflowCap)
+	rows := s.ascRows(userID, sessionID, excludeMsgID, keepFull+overflowCap)
 	if len(rows) <= keepFull {
 		return rows, nil
 	}
@@ -210,16 +271,14 @@ func (s *SessionStore) List(userID, sessionID uint, limit int) []model.AgentConv
 	if limit <= 0 {
 		limit = 50
 	}
-	q := s.db.Where("user_id = ? AND session_id = ? AND role IN ?", userID, sessionID, []string{"user", "assistant"})
-	return ascRows(q, limit)
+	return s.ascRows(userID, sessionID, 0, limit)
 }
 
 // Clear 删除该对话的全部消息（用户/助手/工具消息一并清理）。返回删除条数。
 func (s *SessionStore) Clear(userID, sessionID uint) (int64, error) {
-	q := s.db.Where("user_id = ? AND session_id = ?", userID, sessionID)
-	res := q.Delete(&model.AgentConversation{})
-	if res.Error != nil {
-		return 0, res.Error
+	res, err := s.db.Exec("DELETE FROM agent_conversations WHERE user_id = ? AND session_id = ?", userID, sessionID)
+	if err != nil {
+		return 0, err
 	}
-	return res.RowsAffected, nil
+	return res.RowsAffected()
 }

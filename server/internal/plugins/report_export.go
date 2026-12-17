@@ -3,7 +3,9 @@ package plugins
 import (
 	"archive/zip"
 	"bytes"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +14,6 @@ import (
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // 报告导出支持的文件后缀
@@ -47,15 +48,15 @@ func exportReportExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, e
 	if tctx.DB == nil {
 		return map[string]any{"ok": false, "message": "数据库未连接"}, nil
 	}
-	var rec model.DetectionRecord
-	if err := tctx.DB.First(&rec, req.RecordID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
+	rec, err := loadDetectionRecord(tctx.DB, req.RecordID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return map[string]any{"ok": false, "message": fmt.Sprintf("未找到检测记录 %d", req.RecordID)}, nil
 		}
 		return nil, err
 	}
 
-	report := buildReport(&rec, req.IncludeSuggestion)
+	report := buildReport(rec, req.IncludeSuggestion)
 
 	dir := strings.TrimSpace(tctx.ReportDir)
 	if dir == "" {
@@ -73,7 +74,7 @@ func exportReportExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, e
 			return nil, fmt.Errorf("生成 Word 报告失败: %w", err)
 		}
 	} else if ext == "xlsx" {
-		if err := writeXlsx(buildReportRows(&rec, report, req.IncludeSuggestion), filePath); err != nil {
+		if err := writeXlsx(buildReportRows(rec, report, req.IncludeSuggestion), filePath); err != nil {
 			return nil, fmt.Errorf("生成 Excel 报告失败: %w", err)
 		}
 	} else {

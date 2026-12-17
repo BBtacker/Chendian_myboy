@@ -1,13 +1,14 @@
 package plugins
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // DefectContext 缺陷上下文插件（质检助手模式启用）。
@@ -59,9 +60,9 @@ func defectContextExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, 
 	if tctx.DB == nil {
 		return map[string]any{"found": false, "message": "数据库未连接"}, nil
 	}
-	var rec model.DetectionRecord
-	if err := tctx.DB.First(&rec, p.RecordID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
+	rec, err := loadDetectionRecord(tctx.DB, p.RecordID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return map[string]any{"found": false, "message": fmt.Sprintf("未找到检测记录 %d", p.RecordID)}, nil
 		}
 		return nil, err
@@ -69,7 +70,7 @@ func defectContextExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, 
 	return map[string]any{
 		"found":     true,
 		"record_id": rec.ID,
-		"context":   buildDefectContextText(&rec),
+		"context":   buildDefectContextText(rec),
 	}, nil
 }
 

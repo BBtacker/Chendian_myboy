@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -18,10 +19,10 @@ func (k *AgentKernel) expireOverdueApprovals(now time.Time) {
 	if k.db == nil {
 		return
 	}
-	k.db.Model(&model.AgentApproval{}).
-		Where("status IN ? AND expires_at IS NOT NULL AND expires_at <= ?",
-			[]string{model.ApprovalPending, model.ApprovalApproved}, now).
-		Update("status", model.ApprovalExpired)
+	_, _ = k.db.Exec(
+		"UPDATE agent_approvals SET status = ?, updated_at = ? WHERE status IN (?, ?) AND expires_at IS NOT NULL AND expires_at <= ?",
+		model.ApprovalExpired, now, model.ApprovalPending, model.ApprovalApproved, now,
+	)
 }
 
 // PendingApprovals 返回该用户的待审批清单（新→旧，且自动剔除已过期）。
@@ -31,10 +32,23 @@ func (k *AgentKernel) PendingApprovals(userID uint) []model.AgentApproval {
 		return nil
 	}
 	k.expireOverdueApprovals(time.Now())
-	var rows []model.AgentApproval
-	k.db.Where("user_id = ? AND status = ?", userID, model.ApprovalPending).
-		Order("id DESC").Limit(20).Find(&rows)
-	return rows
+	rows, err := k.db.Query(
+		"SELECT "+model.AgentApprovalColumns+" FROM agent_approvals WHERE user_id = ? AND status = ? ORDER BY id DESC LIMIT 20",
+		userID, model.ApprovalPending,
+	)
+	if err != nil {
+		return []model.AgentApproval{}
+	}
+	defer rows.Close()
+	out := []model.AgentApproval{}
+	for rows.Next() {
+		a, err := model.ScanAgentApproval(rows)
+		if err != nil {
+			continue
+		}
+		out = append(out, *a)
+	}
+	return out
 }
 
 // Approve 批准一条待审批单：pending → approved（条件更新，防并发重复批准），
@@ -47,24 +61,29 @@ func (k *AgentKernel) Approve(userID, approvalID uint) (string, error) {
 	now := time.Now()
 	k.expireOverdueApprovals(now)
 
-	var appr model.AgentApproval
-	if err := k.db.Where("id = ? AND user_id = ?", approvalID, userID).First(&appr).Error; err != nil {
-		return "", fmt.Errorf("审批单不存在或无权限: %w", err)
+	row := k.db.QueryRow(
+		"SELECT "+model.AgentApprovalColumns+" FROM agent_approvals WHERE id = ? AND user_id = ?",
+		approvalID, userID,
+	)
+	appr, err := model.ScanAgentApproval(row)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", fmt.Errorf("审批单不存在或无权限")
+		}
+		return "", fmt.Errorf("查询审批单失败: %w", err)
 	}
 	if appr.Status != model.ApprovalPending {
 		return "", fmt.Errorf("该审批单已处理（当前状态: %s）", appr.Status)
 	}
 
-	res := k.db.Model(&model.AgentApproval{}).
-		Where("id = ? AND user_id = ? AND status = ?", appr.ID, userID, model.ApprovalPending).
-		Updates(map[string]any{
-			"status":     model.ApprovalApproved,
-			"expires_at": now.Add(ApprovalTTL),
-		})
-	if res.Error != nil {
-		return "", res.Error
+	res, err := k.db.Exec(
+		"UPDATE agent_approvals SET status = ?, expires_at = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = ?",
+		model.ApprovalApproved, now.Add(ApprovalTTL), now, appr.ID, userID, model.ApprovalPending,
+	)
+	if err != nil {
+		return "", err
 	}
-	if res.RowsAffected == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return "", fmt.Errorf("该审批单状态已变化，请刷新后重试")
 	}
 
@@ -80,14 +99,16 @@ func (k *AgentKernel) Reject(userID, approvalID uint) error {
 	if k.db == nil {
 		return fmt.Errorf("审批数据库不可用")
 	}
-	k.expireOverdueApprovals(time.Now())
-	res := k.db.Model(&model.AgentApproval{}).
-		Where("id = ? AND user_id = ? AND status = ?", approvalID, userID, model.ApprovalPending).
-		Update("status", model.ApprovalRejected)
-	if res.Error != nil {
-		return res.Error
+	now := time.Now()
+	k.expireOverdueApprovals(now)
+	res, err := k.db.Exec(
+		"UPDATE agent_approvals SET status = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = ?",
+		model.ApprovalRejected, now, approvalID, userID, model.ApprovalPending,
+	)
+	if err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("审批单不存在、无权限或已处理")
 	}
 	return nil
@@ -104,10 +125,11 @@ func (k *AgentKernel) consumeApproval(userID uint, toolName, key string) (*model
 	now := time.Now()
 	k.expireOverdueApprovals(now)
 
-	var appr model.AgentApproval
-	err := k.db.Where("user_id = ? AND tool_name = ? AND args_key = ? AND status = ?",
-		userID, toolName, key, model.ApprovalApproved).
-		Order("id DESC").First(&appr).Error
+	row := k.db.QueryRow(
+		"SELECT "+model.AgentApprovalColumns+" FROM agent_approvals WHERE user_id = ? AND tool_name = ? AND args_key = ? AND status = ? ORDER BY id DESC LIMIT 1",
+		userID, toolName, key, model.ApprovalApproved,
+	)
+	appr, err := model.ScanAgentApproval(row)
 	if err != nil {
 		return nil, false
 	}
@@ -115,14 +137,18 @@ func (k *AgentKernel) consumeApproval(userID uint, toolName, key string) (*model
 		return nil, false
 	}
 
-	res := k.db.Model(&model.AgentApproval{}).
-		Where("id = ? AND status = ?", appr.ID, model.ApprovalApproved).
-		Update("status", model.ApprovalConsumed)
-	if res.Error != nil || res.RowsAffected != 1 {
+	res, err := k.db.Exec(
+		"UPDATE agent_approvals SET status = ?, updated_at = ? WHERE id = ? AND status = ?",
+		model.ApprovalConsumed, now, appr.ID, model.ApprovalApproved,
+	)
+	if err != nil {
+		return nil, false
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
 		return nil, false
 	}
 	appr.Status = model.ApprovalConsumed
-	return &appr, true
+	return appr, true
 }
 
 // resumeFormat 批准后引导模型立即执行（用户已授权，勿再次请求批准）。

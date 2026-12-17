@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/BBtacker/BCDD/server/internal/config"
 	"github.com/BBtacker/BCDD/server/internal/database"
@@ -23,26 +25,40 @@ func NewHistoryService(cfg *config.Config, detectionSvc *DetectionService) *Hist
 	return &HistoryService{cfg: cfg, detection: detectionSvc}
 }
 
+// sqlPlaceholders 生成 n 个逗号分隔的 ? 占位符。
+func sqlPlaceholders(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}
+
 // List 获取历史记录列表（从 MySQL 分页查询）
 func (s *HistoryService) List(query *model.ListQuery) ([]*model.DetectionResultResponse, int64, error) {
 	if database.DB == nil {
 		return make([]*model.DetectionResultResponse, 0), 0, nil
 	}
-	db := database.DB.Model(&model.DetectionRecord{})
 
 	// 条件筛选
+	where := "deleted_at IS NULL"
+	args := []any{}
 	if query.Result != "" {
-		db = db.Where("result = ?", query.Result)
+		where += " AND result = ?"
+		args = append(args, query.Result)
 	}
 	if query.DefectType != "" {
-		db = db.Where("defect_type = ?", query.DefectType)
+		where += " AND defect_type = ?"
+		args = append(args, query.DefectType)
 	}
 	if query.BladeType != "" {
-		db = db.Where("blade_type = ?", query.BladeType)
+		where += " AND blade_type = ?"
+		args = append(args, query.BladeType)
 	}
 
 	var total int64
-	db.Count(&total)
+	if err := database.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE "+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
 
 	// 分页
 	page := query.Page
@@ -55,9 +71,21 @@ func (s *HistoryService) List(query *model.ListQuery) ([]*model.DetectionResultR
 	}
 	offset := (page - 1) * size
 
-	var records []model.DetectionRecord
-	if err := db.Order("created_at DESC").Offset(offset).Limit(size).Find(&records).Error; err != nil {
+	selectSQL := "SELECT " + model.DetectionRecordColumns + " FROM detection_records WHERE " + where + " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+	selectArgs := append(append([]any{}, args...), size, offset)
+	rows, err := database.DB.Query(selectSQL, selectArgs...)
+	if err != nil {
 		return nil, 0, err
+	}
+	defer rows.Close()
+
+	records := []model.DetectionRecord{}
+	for rows.Next() {
+		r, err := model.ScanDetectionRecord(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		records = append(records, *r)
 	}
 
 	// 将记录转为响应对象（复用统一的 URL 构造逻辑）
@@ -83,7 +111,7 @@ func (s *HistoryService) List(query *model.ListQuery) ([]*model.DetectionResultR
 		}
 	}
 
-	var results []*model.DetectionResultResponse = make([]*model.DetectionResultResponse, 0)
+	var results = make([]*model.DetectionResultResponse, 0)
 	for i := range records {
 		results = append(results, toResp(&records[i]))
 	}
@@ -96,8 +124,12 @@ func (s *HistoryService) GetDetail(id uint) (*model.DetectionResultResponse, err
 	if database.DB == nil {
 		return nil, fmt.Errorf("数据库未连接")
 	}
-	var record model.DetectionRecord
-	if err := database.DB.First(&record, id).Error; err != nil {
+	row := database.DB.QueryRow(
+		"SELECT "+model.DetectionRecordColumns+" FROM detection_records WHERE id = ? AND deleted_at IS NULL",
+		id,
+	)
+	record, err := model.ScanDetectionRecord(row)
+	if err != nil {
 		return nil, err
 	}
 	imageURL := fmt.Sprintf("/uploads/%s", filepath.Base(record.ImagePath))
@@ -126,7 +158,11 @@ func (s *HistoryService) Delete(id uint) error {
 	if database.DB == nil {
 		return fmt.Errorf("数据库未连接")
 	}
-	if err := database.DB.Delete(&model.DetectionRecord{}, id).Error; err != nil {
+	now := time.Now()
+	if _, err := database.DB.Exec(
+		"UPDATE detection_records SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		now, now, id,
+	); err != nil {
 		return err
 	}
 	// 异步同步删除 Milvus 向量（失败仅记日志，不影响删除主流程）
@@ -149,8 +185,12 @@ func (s *HistoryService) SimilarCases(id uint, k int) ([]*model.SimilarCaseRespo
 		return nil, fmt.Errorf("向量检索服务不可用（Milvus 未就绪）")
 	}
 
-	var record model.DetectionRecord
-	if err := database.DB.First(&record, id).Error; err != nil {
+	row := database.DB.QueryRow(
+		"SELECT "+model.DetectionRecordColumns+" FROM detection_records WHERE id = ? AND deleted_at IS NULL",
+		id,
+	)
+	record, err := model.ScanDetectionRecord(row)
+	if err != nil {
 		return nil, fmt.Errorf("检测记录不存在: %d", id)
 	}
 
@@ -183,10 +223,25 @@ func (s *HistoryService) SimilarCases(id uint, k int) ([]*model.SimilarCaseRespo
 		return make([]*model.SimilarCaseResponse, 0), nil
 	}
 
-	var records []model.DetectionRecord
-	if err := database.DB.Where("id IN ?", ids).Find(&records).Error; err != nil {
+	inArgs := make([]any, 0, len(ids))
+	for _, v := range ids {
+		inArgs = append(inArgs, v)
+	}
+	querySQL := "SELECT " + model.DetectionRecordColumns + " FROM detection_records WHERE deleted_at IS NULL AND id IN (" + sqlPlaceholders(len(ids)) + ")"
+	rows, err := database.DB.Query(querySQL, inArgs...)
+	if err != nil {
 		return nil, fmt.Errorf("查询相似记录元数据失败: %w", err)
 	}
+	records := []model.DetectionRecord{}
+	for rows.Next() {
+		r, err := model.ScanDetectionRecord(rows)
+		if err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("查询相似记录元数据失败: %w", err)
+		}
+		records = append(records, *r)
+	}
+	rows.Close()
 
 	results := make([]*model.SimilarCaseResponse, 0, len(records))
 	for i := range records {
@@ -224,11 +279,23 @@ func (s *HistoryService) Backfill() error {
 
 	go func() {
 		defer backfillRunning.Store(false)
-		var records []model.DetectionRecord
-		if err := database.DB.Order("id ASC").Find(&records).Error; err != nil {
+		rows, err := database.DB.Query(
+			"SELECT " + model.DetectionRecordColumns + " FROM detection_records WHERE deleted_at IS NULL ORDER BY id ASC",
+		)
+		if err != nil {
 			log.Printf("[Milvus] 回填查询记录失败: %v", err)
 			return
 		}
+		records := []model.DetectionRecord{}
+		for rows.Next() {
+			r, err := model.ScanDetectionRecord(rows)
+			if err != nil {
+				continue
+			}
+			records = append(records, *r)
+		}
+		rows.Close()
+
 		okCount, skipCount := 0, 0
 		for i := range records {
 			r := &records[i]

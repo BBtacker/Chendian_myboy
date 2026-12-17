@@ -168,8 +168,8 @@ func (p *DetectionRun) resolveImage(tctx *agent.ToolContext, image string) (stri
 		return tctx.Images[0], "对话附带图片", nil
 	}
 	if id, err := strconv.ParseUint(src, 10, 64); err == nil && id > 0 && tctx.DB != nil {
-		var rec model.DetectionRecord
-		if err := tctx.DB.First(&rec, id).Error; err != nil {
+		rec, err := loadDetectionRecord(tctx.DB, uint(id))
+		if err != nil {
 			return "", "", fmt.Errorf("检测记录 #%d 不存在", id)
 		}
 		if _, err := os.Stat(rec.ImagePath); err != nil {

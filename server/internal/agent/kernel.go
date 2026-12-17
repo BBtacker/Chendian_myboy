@@ -1,11 +1,11 @@
 package agent
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 
 	"github.com/BBtacker/BCDD/server/internal/config"
-	"gorm.io/gorm"
 )
 
 // AgentKernel 智能体运行内核。
@@ -13,7 +13,7 @@ import (
 // 具体能力（LLM、工具、上下文）全部由插件通过注册表提供。
 type AgentKernel struct {
 	cfg      *config.Config
-	db       *gorm.DB
+	db       *sql.DB
 	bus      *EventBus
 	plugins  *PluginRegistry
 	tools    *ToolRegistry
@@ -22,7 +22,7 @@ type AgentKernel struct {
 }
 
 // New 创建内核。db 允许为 nil（MySQL 未就绪时降级只读内存会话）。
-func New(cfg *config.Config, db *gorm.DB) *AgentKernel {
+func New(cfg *config.Config, db *sql.DB) *AgentKernel {
 	return &AgentKernel{
 		cfg:      cfg,
 		db:       db,
@@ -60,7 +60,7 @@ func (k *AgentKernel) Boot() error {
 }
 
 // Channel 内部访问器（仅供同包插件/循环使用）。
-func (k *AgentKernel) DB() *gorm.DB             { return k.db }
+func (k *AgentKernel) DB() *sql.DB             { return k.db }
 func (k *AgentKernel) Plugins() *PluginRegistry { return k.plugins }
 func (k *AgentKernel) Tools() *ToolRegistry     { return k.tools }
 func (k *AgentKernel) Bus() *EventBus           { return k.bus }

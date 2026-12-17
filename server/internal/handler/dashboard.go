@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"database/sql"
 	"net/http"
 	"time"
 
@@ -28,26 +29,26 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 	var total, okCount, ngCount int64
 	distribution := make(map[string]int64)
 
-	// 总检测数
-	database.DB.Model(&model.DetectionRecord{}).Count(&total)
-	// 合格数
-	database.DB.Model(&model.DetectionRecord{}).Where("result = ?", "ok").Count(&okCount)
-	// 不合格数
-	database.DB.Model(&model.DetectionRecord{}).Where("result = ?", "ng").Count(&ngCount)
+	if database.DB != nil {
+		// 总检测数 / 合格数 / 不合格数（未软删除）
+		_ = database.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL").Scan(&total)
+		_ = database.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND result = ?", "ok").Scan(&okCount)
+		_ = database.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND result = ?", "ng").Scan(&ngCount)
 
-	// 缺陷分布
-	type DefectCount struct {
-		DefectType string
-		Count      int64
-	}
-	var defectCounts []DefectCount
-	database.DB.Model(&model.DetectionRecord{}).
-		Select("defect_type, count(*) as count").
-		Where("result = ?", "ng").
-		Group("defect_type").
-		Scan(&defectCounts)
-	for _, dc := range defectCounts {
-		distribution[dc.DefectType] = dc.Count
+		// 缺陷分布
+		if rows, err := database.DB.Query(
+			"SELECT defect_type, COUNT(*) AS count FROM detection_records WHERE deleted_at IS NULL AND result = ? GROUP BY defect_type",
+			"ng",
+		); err == nil {
+			for rows.Next() {
+				var defectType sql.NullString
+				var cnt int64
+				if err := rows.Scan(&defectType, &cnt); err == nil {
+					distribution[defectType.String] = cnt
+				}
+			}
+			rows.Close()
+		}
 	}
 
 	ngRate := float64(0)
@@ -58,8 +59,16 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 	// 今日统计（真实按当天过滤）
 	todayStart := time.Now().Format("2006-01-02") + " 00:00:00"
 	var todayTotal, todayNg int64
-	database.DB.Model(&model.DetectionRecord{}).Where("created_at >= ?", todayStart).Count(&todayTotal)
-	database.DB.Model(&model.DetectionRecord{}).Where("created_at >= ? AND result = ?", todayStart, "ng").Count(&todayNg)
+	if database.DB != nil {
+		_ = database.DB.QueryRow(
+			"SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND created_at >= ?",
+			todayStart,
+		).Scan(&todayTotal)
+		_ = database.DB.QueryRow(
+			"SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND created_at >= ? AND result = ?",
+			todayStart, "ng",
+		).Scan(&todayNg)
+	}
 
 	stats := model.DashboardStats{
 		TotalDetections:    total,
@@ -81,13 +90,30 @@ func (h *DashboardHandler) GetTrend(c *gin.Context) {
 		Total   int64
 		NgCount int64
 	}
-	var rows []TrendRow
-	database.DB.Model(&model.DetectionRecord{}).
-		Select("DATE(created_at) as date, count(*) as total, SUM(CASE WHEN result = 'ng' THEN 1 ELSE 0 END) as ng_count").
-		Group("DATE(created_at)").
-		Order("date DESC").
-		Limit(7).
-		Scan(&rows)
+	rows := []TrendRow{}
+	if database.DB != nil {
+		if q, err := database.DB.Query(`
+			SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date,
+			       COUNT(*) AS total,
+			       SUM(CASE WHEN result = 'ng' THEN 1 ELSE 0 END) AS ng_count
+			FROM detection_records
+			WHERE deleted_at IS NULL
+			GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
+			ORDER BY date DESC
+			LIMIT 7`); err == nil {
+			for q.Next() {
+				var r TrendRow
+				var date sql.NullString
+				var ng sql.NullInt64
+				if err := q.Scan(&date, &r.Total, &ng); err == nil {
+					r.Date = date.String
+					r.NgCount = ng.Int64
+					rows = append(rows, r)
+				}
+			}
+			q.Close()
+		}
+	}
 
 	// 反转顺序（日期从早到晚）
 	var trendData []model.TrendData
@@ -109,20 +135,21 @@ func (h *DashboardHandler) GetTrend(c *gin.Context) {
 
 // GetDefectDistribution 获取缺陷分布（从 MySQL 查询）
 func (h *DashboardHandler) GetDefectDistribution(c *gin.Context) {
-	type DefectCount struct {
-		DefectType string
-		Count      int64
-	}
-	var rows []DefectCount
-	database.DB.Model(&model.DetectionRecord{}).
-		Select("defect_type, count(*) as count").
-		Where("result = ?", "ng").
-		Group("defect_type").
-		Scan(&rows)
-
 	distribution := make(map[string]int64)
-	for _, r := range rows {
-		distribution[r.DefectType] = r.Count
+	if database.DB != nil {
+		if rows, err := database.DB.Query(
+			"SELECT defect_type, COUNT(*) AS count FROM detection_records WHERE deleted_at IS NULL AND result = ? GROUP BY defect_type",
+			"ng",
+		); err == nil {
+			for rows.Next() {
+				var defectType sql.NullString
+				var cnt int64
+				if err := rows.Scan(&defectType, &cnt); err == nil {
+					distribution[defectType.String] = cnt
+				}
+			}
+			rows.Close()
+		}
 	}
 
 	c.JSON(http.StatusOK, model.Success(distribution))

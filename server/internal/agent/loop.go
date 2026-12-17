@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -432,29 +433,37 @@ func (k *AgentKernel) resolveActivePlugins() []string {
 	if k.db != nil {
 		if names := k.activeModePluginNames(); len(names) > 0 {
 			enabled := map[string]bool{}
-			var rows []model.AgentPlugin
-			k.db.Where("enabled = ?", true).Find(&rows)
-			for _, r := range rows {
-				enabled[r.Name] = true
-			}
-			out := make([]string, 0, len(names))
-			for _, n := range names {
-				if enabled[n] {
-					out = append(out, n)
+			rows, err := k.db.Query("SELECT name FROM agent_plugins WHERE enabled = 1")
+			if err == nil {
+				for rows.Next() {
+					var name string
+					if rows.Scan(&name) == nil {
+						enabled[name] = true
+					}
 				}
+				rows.Close()
+				out := make([]string, 0, len(names))
+				for _, n := range names {
+					if enabled[n] {
+						out = append(out, n)
+					}
+				}
+				return out
 			}
-			return out
 		}
 	}
 	return k.plugins.Names()
 }
 
 func (k *AgentKernel) activeModePluginNames() []string {
-	var mode model.AgentMode
-	if err := k.db.Where("is_active = ?", true).First(&mode).Error; err != nil {
+	if k.db == nil {
 		return nil
 	}
-	return model.ParsePluginNames(mode.PluginNames)
+	var names sql.NullString
+	if err := k.db.QueryRow("SELECT plugin_names FROM agent_modes WHERE is_active = 1 ORDER BY id ASC LIMIT 1").Scan(&names); err != nil {
+		return nil
+	}
+	return model.ParsePluginNames(names.String)
 }
 
 // ---------- 上下文组织与压缩 ----------
@@ -761,24 +770,24 @@ func (k *AgentKernel) requestApproval(userID, recordID uint, toolName, args, key
 	if human == "" {
 		human = strings.TrimSpace(args)
 	}
-	expiresAt := time.Now().Add(ApprovalTTL)
-	appr := &model.AgentApproval{
-		UserID:    userID,
-		RecordID:  recordID,
-		ToolName:  toolName,
-		Args:      args,
-		ArgsKey:   key,
-		ArgsHuman: human,
-		Status:    model.ApprovalPending,
-		ExpiresAt: &expiresAt,
-	}
-	if err := k.db.Create(appr).Error; err != nil {
+	now := time.Now()
+	expiresAt := now.Add(ApprovalTTL)
+	res, err := k.db.Exec(
+		"INSERT INTO agent_approvals (user_id, record_id, tool_name, args, args_key, args_human, status, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		userID, recordID, toolName, args, key, human, model.ApprovalPending, expiresAt, now, now,
+	)
+	if err != nil {
 		return 0, err
 	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	apprID := uint(id)
 	// 同步写入通知中心（前端铃铛触达，点击回到审批处理）
 	PushNotification(k.db, userID, model.NotifyTypeApproval,
-		"待审批："+toolName, human, appr.ID)
-	return appr.ID, nil
+		"待审批："+toolName, human, apprID)
+	return apprID, nil
 }
 
 const defaultSystemPrompt = "你是 BCDD 刀片涂层缺陷检测系统的智能助手（精密工业质检）。用简体中文专业、简洁、条理清晰地回答用户问题。可使用 Markdown（短标题、列表）提升可读性。" +
