@@ -1,10 +1,9 @@
 package agent
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
-
-	"gorm.io/gorm"
 )
 
 // ErrToolNotFound 工具不存在
@@ -31,7 +30,7 @@ type ToolExecutor func(tctx *ToolContext, args json.RawMessage) (any, error)
 type ToolContext struct {
 	UserID    uint
 	RecordID  uint   // 绑定检测记录时非 0
-	DB        *gorm.DB
+	DB        *sql.DB
 	ReportDir string   // 报告导出目录（docx/pdf/md 落盘）
 	FSRoot    string   // 文件沙箱根目录（fs-sandbox 插件读写必须严格限于此目录内）
 	Images    []string // 本轮对话附带图片的落盘绝对路径（uploads 内，供 run_detection 等工具使用）

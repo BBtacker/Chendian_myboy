@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,6 @@ import (
 	"github.com/BBtacker/BCDD/server/internal/model"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
 )
 
 // AuthService 认证服务
@@ -27,9 +27,13 @@ func NewAuthService(cfg *config.Config) *AuthService {
 // Register 用户注册
 func (s *AuthService) Register(req *model.RegisterRequest) (*model.LoginResponse, error) {
 	// 检查用户名是否已存在
-	var existing model.User
-	if err := database.DB.Where("username = ?", req.Username).First(&existing).Error; err == nil {
+	var existingID uint
+	err := database.DB.QueryRow("SELECT id FROM users WHERE username = ? AND deleted_at IS NULL LIMIT 1", req.Username).Scan(&existingID)
+	if err == nil {
 		return nil, errors.New("用户名已存在")
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("查询用户失败: %w", err)
 	}
 
 	hashedPwd, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
@@ -37,17 +41,28 @@ func (s *AuthService) Register(req *model.RegisterRequest) (*model.LoginResponse
 		return nil, err
 	}
 
+	now := time.Now()
 	user := &model.User{
-		Username: req.Username,
-		Password: string(hashedPwd),
-		RealName: req.RealName,
-		Role:     "operator",
-		Phone:    req.Phone,
+		Username:  req.Username,
+		Password:  string(hashedPwd),
+		RealName:  req.RealName,
+		Role:      "operator",
+		Phone:     req.Phone,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
-
-	if err := database.DB.Create(user).Error; err != nil {
+	res, err := database.DB.Exec(
+		"INSERT INTO users (username, password, real_name, role, phone, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		user.Username, user.Password, user.RealName, user.Role, user.Phone, user.CreatedAt, user.UpdatedAt,
+	)
+	if err != nil {
 		return nil, fmt.Errorf("注册失败: %w", err)
 	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("注册失败: %w", err)
+	}
+	user.ID = uint(id)
 
 	token, err := s.generateToken(user)
 	if err != nil {
@@ -65,11 +80,13 @@ func (s *AuthService) Register(req *model.RegisterRequest) (*model.LoginResponse
 
 // Login 用户登录
 func (s *AuthService) Login(req *model.LoginRequest) (*model.LoginResponse, error) {
-	var user model.User
-
-	// 查询用户
-	if err := database.DB.Where("username = ?", req.Username).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	row := database.DB.QueryRow(
+		"SELECT "+model.UserColumns+" FROM users WHERE username = ? AND deleted_at IS NULL LIMIT 1",
+		req.Username,
+	)
+	user, err := model.ScanUser(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("用户名或密码错误")
 		}
 		return nil, fmt.Errorf("查询用户失败: %w", err)
@@ -80,7 +97,7 @@ func (s *AuthService) Login(req *model.LoginRequest) (*model.LoginResponse, erro
 		return nil, errors.New("用户名或密码错误")
 	}
 
-	token, err := s.generateToken(&user)
+	token, err := s.generateToken(user)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +111,7 @@ func (s *AuthService) Login(req *model.LoginRequest) (*model.LoginResponse, erro
 	}
 
 	// Redis 缓存用户信息（1小时）
-	s.cacheUserInfo(&user)
+	s.cacheUserInfo(user)
 
 	return resp, nil
 }
@@ -131,9 +148,16 @@ func (s *AuthService) generateToken(user *model.User) (string, error) {
 
 // UpdateUserInfo 更新用户信息（真实写库）
 func (s *AuthService) UpdateUserInfo(userID uint, realName, phone string) error {
-	user := &model.User{}
-	if err := database.DB.First(user, userID).Error; err != nil {
-		return errors.New("用户不存在")
+	row := database.DB.QueryRow(
+		"SELECT "+model.UserColumns+" FROM users WHERE id = ? AND deleted_at IS NULL",
+		userID,
+	)
+	user, err := model.ScanUser(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("用户不存在")
+		}
+		return fmt.Errorf("查询用户失败: %w", err)
 	}
 	if realName != "" {
 		user.RealName = realName
@@ -141,7 +165,10 @@ func (s *AuthService) UpdateUserInfo(userID uint, realName, phone string) error 
 	if phone != "" {
 		user.Phone = phone
 	}
-	if err := database.DB.Save(user).Error; err != nil {
+	if _, err := database.DB.Exec(
+		"UPDATE users SET real_name = ?, phone = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		user.RealName, user.Phone, time.Now(), userID,
+	); err != nil {
 		return fmt.Errorf("更新用户失败: %w", err)
 	}
 	// 清除缓存，确保下次读取最新数据
@@ -167,16 +194,20 @@ func (s *AuthService) GetUserInfo(userID uint) (*model.User, error) {
 	}
 
 	// 从 MySQL 查询
-	var user model.User
-	if err := database.DB.First(&user, userID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+	row := database.DB.QueryRow(
+		"SELECT "+model.UserColumns+" FROM users WHERE id = ? AND deleted_at IS NULL",
+		userID,
+	)
+	user, err := model.ScanUser(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("用户不存在")
 		}
 		return nil, err
 	}
 
 	// 回写缓存
-	s.cacheUserInfo(&user)
+	s.cacheUserInfo(user)
 
-	return &user, nil
+	return user, nil
 }

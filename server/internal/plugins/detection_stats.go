@@ -1,13 +1,13 @@
 package plugins
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // DetectionStats 检测统计插件（质检助手模式启用）。
@@ -83,12 +83,17 @@ func detectionStatsExecutor(tctx *agent.ToolContext, args json.RawMessage) (any,
 		from = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()) // 今日 00:00
 	}
 
-	base := func() *gorm.DB {
-		q := tctx.DB.Model(&model.DetectionRecord{})
-		if !from.IsZero() {
-			q = q.Where("created_at >= ?", from)
-		}
-		return q
+	where := "deleted_at IS NULL"
+	whereArgs := []any{}
+	if !from.IsZero() {
+		where += " AND created_at >= ?"
+		whereArgs = append(whereArgs, from)
+	}
+	withArg := func(extra ...any) []any {
+		out := make([]any, 0, len(whereArgs)+len(extra))
+		out = append(out, whereArgs...)
+		out = append(out, extra...)
+		return out
 	}
 
 	// 口径描述
@@ -102,21 +107,30 @@ func detectionStatsExecutor(tctx *agent.ToolContext, args json.RawMessage) (any,
 	}
 
 	var total, okCnt, ngCnt int64
-	if err := base().Count(&total).Error; err != nil {
+	if err := tctx.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE "+where, whereArgs...).Scan(&total); err != nil {
 		return nil, err
 	}
-	base().Where("result = ?", "ok").Count(&okCnt)
-	base().Where("result = ?", "ng").Count(&ngCnt)
+	_ = tctx.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE "+where+" AND result = ?", withArg("ok")...).Scan(&okCnt)
+	_ = tctx.DB.QueryRow("SELECT COUNT(*) FROM detection_records WHERE "+where+" AND result = ?", withArg("ng")...).Scan(&ngCnt)
 
 	// 缺陷类型分布
-	var rows []distributionRow
-	base().Select("defect_type AS type, COUNT(*) AS cnt").
-		Where("result = ? AND defect_type IS NOT NULL AND defect_type != ''", "ng").
-		Group("defect_type").Scan(&rows)
-	distribution := map[string]int64{}
-	for _, r := range rows {
-		distribution[defectTypeCN(model.DefectType(r.Type))] = r.Cnt
+	rows, err := tctx.DB.Query(
+		"SELECT defect_type, COUNT(*) AS cnt FROM detection_records WHERE "+where+" AND result = ? AND defect_type IS NOT NULL AND defect_type != '' GROUP BY defect_type",
+		withArg("ng")...,
+	)
+	if err != nil {
+		return nil, err
 	}
+	distribution := map[string]int64{}
+	for rows.Next() {
+		var typ sql.NullString
+		var cnt int64
+		if err := rows.Scan(&typ, &cnt); err != nil {
+			continue
+		}
+		distribution[defectTypeCN(model.DefectType(typ.String))] = cnt
+	}
+	rows.Close()
 
 	ngRate := 0.0
 	okRate := 0.0

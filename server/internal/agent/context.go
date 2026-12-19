@@ -1,9 +1,8 @@
 package agent
 
 import (
+	"database/sql"
 	"encoding/json"
-
-	"gorm.io/gorm"
 )
 
 // PluginContext 插件运行句柄：暴露给插件的"能力注入点"。
@@ -14,7 +13,7 @@ type PluginContext struct {
 }
 
 // DB 插件访问数据库的便捷方法。
-func (c *PluginContext) DB() *gorm.DB {
+func (c *PluginContext) DB() *sql.DB {
 	if c.Kernel == nil {
 		return nil
 	}

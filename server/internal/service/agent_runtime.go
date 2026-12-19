@@ -1,10 +1,13 @@
 package service
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
 	"github.com/BBtacker/BCDD/server/internal/config"
@@ -56,30 +59,29 @@ func (s *AgentRuntimeService) Seed() error {
 	if db == nil {
 		return nil
 	}
+	now := time.Now()
 
 	// 插件
 	var pCount int64
-	db.Model(&model.AgentPlugin{}).Count(&pCount)
-	if pCount == 0 {
+	if err := db.QueryRow("SELECT COUNT(*) FROM agent_plugins").Scan(&pCount); err == nil && pCount == 0 {
 		for _, p := range seedPlugins {
-			db.Create(&model.AgentPlugin{
-				Name:        p.name,
-				Version:     p.version,
-				Description: p.desc,
-				Enabled:     true,
-				IsBuiltin:   true,
-			})
+			_, _ = db.Exec(
+				"INSERT INTO agent_plugins (name, version, description, enabled, is_builtin, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+				p.name, p.version, p.desc, true, true, now,
+			)
 		}
 	}
 
 	// 模式
 	var mCount int64
-	db.Model(&model.AgentMode{}).Count(&mCount)
-	if mCount == 0 {
+	if err := db.QueryRow("SELECT COUNT(*) FROM agent_modes").Scan(&mCount); err == nil && mCount == 0 {
 		for _, m := range seedModes {
 			mode := &model.AgentMode{Name: m.name, Description: m.desc, IsActive: m.active}
 			mode.SetPluginNamesList(m.plugins)
-			db.Create(mode)
+			_, _ = db.Exec(
+				"INSERT INTO agent_modes (name, description, plugin_names, is_active, updated_at) VALUES (?, ?, ?, ?, ?)",
+				mode.Name, mode.Description, mode.PluginNames, mode.IsActive, now,
+			)
 		}
 	}
 
@@ -101,23 +103,31 @@ func ensurePluginInActiveMode(name, version, desc string) {
 	if db == nil {
 		return
 	}
+	now := time.Now()
 	var cnt int64
-	db.Model(&model.AgentPlugin{}).Where("name = ?", name).Count(&cnt)
-	if cnt == 0 {
-		db.Create(&model.AgentPlugin{Name: name, Version: version, Description: desc, Enabled: true, IsBuiltin: true})
+	if err := db.QueryRow("SELECT COUNT(*) FROM agent_plugins WHERE name = ?", name).Scan(&cnt); err == nil && cnt == 0 {
+		_, _ = db.Exec(
+			"INSERT INTO agent_plugins (name, version, description, enabled, is_builtin, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+			name, version, desc, true, true, now,
+		)
 	}
-	mode := &model.AgentMode{}
-	if err := db.Where("is_active = ?", true).First(mode).Error; err != nil {
+	var modeID uint
+	var pluginNames sql.NullString
+	if err := db.QueryRow("SELECT id, plugin_names FROM agent_modes WHERE is_active = 1 ORDER BY id ASC LIMIT 1").Scan(&modeID, &pluginNames); err != nil {
 		return
 	}
-	for _, n := range mode.PluginNamesList() {
+	names := model.ParsePluginNames(pluginNames.String)
+	for _, n := range names {
 		if n == name {
 			return
 		}
 	}
-	names := append(mode.PluginNamesList(), name)
-	mode.SetPluginNamesList(names)
-	db.Model(&model.AgentMode{}).Where("id = ?", mode.ID).Update("plugin_names", mode.PluginNames)
+	names = append(names, name)
+	buf, err := json.Marshal(names)
+	if err != nil {
+		return
+	}
+	_, _ = db.Exec("UPDATE agent_modes SET plugin_names = ?, updated_at = ? WHERE id = ?", string(buf), now, modeID)
 }
 
 func ensureSingleActiveMode() {
@@ -126,18 +136,16 @@ func ensureSingleActiveMode() {
 		return
 	}
 	var active int64
-	db.Model(&model.AgentMode{}).Where("is_active = ?", true).Count(&active)
-	if active > 0 {
+	if err := db.QueryRow("SELECT COUNT(*) FROM agent_modes WHERE is_active = 1").Scan(&active); err != nil || active > 0 {
 		return
 	}
-	qc := &model.AgentMode{}
-	if err := db.Where("name = ?", "qc").First(qc).Error; err == nil {
-		db.Model(&model.AgentMode{}).Where("id = ?", qc.ID).Update("is_active", true)
-		return
+	var id uint
+	err := db.QueryRow("SELECT id FROM agent_modes WHERE name = ? LIMIT 1", "qc").Scan(&id)
+	if err != nil {
+		err = db.QueryRow("SELECT id FROM agent_modes ORDER BY id ASC LIMIT 1").Scan(&id)
 	}
-	first := &model.AgentMode{}
-	if err := db.Order("id ASC").First(first).Error; err == nil {
-		db.Model(&model.AgentMode{}).Where("id = ?", first.ID).Update("is_active", true)
+	if err == nil {
+		_, _ = db.Exec("UPDATE agent_modes SET is_active = 1, updated_at = ? WHERE id = ?", time.Now(), id)
 	}
 }
 
@@ -147,11 +155,20 @@ func (s *AgentRuntimeService) ListPlugins() ([]model.AgentPlugin, error) {
 	if db == nil {
 		return []model.AgentPlugin{}, nil
 	}
-	var rows []model.AgentPlugin
-	if err := db.Order("id ASC").Find(&rows).Error; err != nil {
+	rows, err := db.Query("SELECT " + model.AgentPluginColumns + " FROM agent_plugins ORDER BY id ASC")
+	if err != nil {
 		return nil, err
 	}
-	return rows, nil
+	defer rows.Close()
+	out := []model.AgentPlugin{}
+	for rows.Next() {
+		p, err := model.ScanAgentPlugin(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *p)
+	}
+	return out, nil
 }
 
 // TogglePlugin 设置插件启用状态。
@@ -160,12 +177,18 @@ func (s *AgentRuntimeService) TogglePlugin(name string, enabled bool) error {
 	if db == nil {
 		return fmt.Errorf("数据库未连接")
 	}
-	res := db.Model(&model.AgentPlugin{}).Where("name = ?", name).Update("enabled", enabled)
-	if res.Error != nil {
-		return res.Error
+	res, err := db.Exec("UPDATE agent_plugins SET enabled = ?, updated_at = ? WHERE name = ?", enabled, time.Now(), name)
+	if err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("插件不存在: %s", name)
+	if n, _ := res.RowsAffected(); n == 0 {
+		var cnt int64
+		if err := db.QueryRow("SELECT COUNT(*) FROM agent_plugins WHERE name = ?", name).Scan(&cnt); err != nil {
+			return err
+		}
+		if cnt == 0 {
+			return fmt.Errorf("插件不存在: %s", name)
+		}
 	}
 	return nil
 }
@@ -176,11 +199,20 @@ func (s *AgentRuntimeService) ListModes() ([]model.AgentMode, error) {
 	if db == nil {
 		return []model.AgentMode{}, nil
 	}
-	var rows []model.AgentMode
-	if err := db.Order("id ASC").Find(&rows).Error; err != nil {
+	rows, err := db.Query("SELECT " + model.AgentModeColumns + " FROM agent_modes ORDER BY id ASC")
+	if err != nil {
 		return nil, err
 	}
-	return rows, nil
+	defer rows.Close()
+	out := []model.AgentMode{}
+	for rows.Next() {
+		m, err := model.ScanAgentMode(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *m)
+	}
+	return out, nil
 }
 
 // GetActiveMode 取当前激活模式。
@@ -189,11 +221,8 @@ func (s *AgentRuntimeService) GetActiveMode() (*model.AgentMode, error) {
 	if db == nil {
 		return nil, fmt.Errorf("数据库未连接")
 	}
-	mode := &model.AgentMode{}
-	if err := db.Where("is_active = ?", true).First(mode).Error; err != nil {
-		return nil, err
-	}
-	return mode, nil
+	row := db.QueryRow("SELECT " + model.AgentModeColumns + " FROM agent_modes WHERE is_active = 1 ORDER BY id ASC LIMIT 1")
+	return model.ScanAgentMode(row)
 }
 
 // SetActiveMode 切换当前运行模式（保证仅一条 active）。
@@ -202,9 +231,19 @@ func (s *AgentRuntimeService) SetActiveMode(name string) error {
 	if db == nil {
 		return fmt.Errorf("数据库未连接")
 	}
-	target := &model.AgentMode{}
-	if err := db.Where("name = ?", name).First(target).Error; err != nil {
-		return fmt.Errorf("模式不存在: %s", name)
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	row := tx.QueryRow("SELECT "+model.AgentModeColumns+" FROM agent_modes WHERE name = ? LIMIT 1", name)
+	target, err := model.ScanAgentMode(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("模式不存在: %s", name)
+		}
+		return err
 	}
 	// 校验该模式需要的插件是否都已注册（不在注册表内则视为未实现，禁止启用）
 	for _, pn := range target.PluginNamesList() {
@@ -212,10 +251,14 @@ func (s *AgentRuntimeService) SetActiveMode(name string) error {
 			return fmt.Errorf("模式 %s 依赖的插件 %s 未注册", name, pn)
 		}
 	}
-	if err := db.Model(&model.AgentMode{}).Where("is_active = ?", true).Updates(map[string]any{"is_active": false}).Error; err != nil {
+	now := time.Now()
+	if _, err := tx.Exec("UPDATE agent_modes SET is_active = 0, updated_at = ? WHERE is_active = 1", now); err != nil {
 		return err
 	}
-	return db.Model(&model.AgentMode{}).Where("id = ?", target.ID).Update("is_active", true).Error
+	if _, err := tx.Exec("UPDATE agent_modes SET is_active = 1, updated_at = ? WHERE id = ?", now, target.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RuntimeStatus 运行状态快照。

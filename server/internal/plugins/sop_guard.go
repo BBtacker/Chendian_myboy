@@ -1,13 +1,13 @@
 package plugins
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
-	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // SopGuard 合规守门插件（质检助手模式启用）。
@@ -86,9 +86,9 @@ func sopGuardExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, error
 	if tctx.DB == nil {
 		return map[string]any{"ok": false, "message": "数据库未连接"}, nil
 	}
-	var rec model.DetectionRecord
-	if err := tctx.DB.First(&rec, req.RecordID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
+	rec, err := loadDetectionRecord(tctx.DB, req.RecordID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return map[string]any{"ok": false, "message": fmt.Sprintf("未找到检测记录 %d", req.RecordID)}, nil
 		}
 		return nil, err

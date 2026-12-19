@@ -5,12 +5,12 @@ import "time"
 // AgentConversation Agent 对话记录（对应表 agent_conversations）。
 // 每次问答的 user / assistant 消息都会落库，作为多轮追问的记忆来源。
 type AgentConversation struct {
-	ID              uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID          uint      `gorm:"index" json:"user_id"`              // 提问用户
-	SessionID       uint      `gorm:"index;default:0" json:"session_id"` // 所属对话（agent_chat_sessions.id；0 为历史遗留数据）
-	Role            string    `gorm:"size:20" json:"role"`               // user / assistant
-	Content         string    `gorm:"type:text" json:"content"`          // 消息文本
-	RelatedRecordID *uint     `gorm:"index" json:"related_record_id"`    // 关联的检测记录
+	ID              uint      `json:"id"`
+	UserID          uint      `json:"user_id"`              // 提问用户
+	SessionID       uint      `json:"session_id"`           // 所属对话（agent_chat_sessions.id；0 为历史遗留数据）
+	Role            string    `json:"role"`                 // user / assistant
+	Content         string    `json:"content"`              // 消息文本
+	RelatedRecordID *uint     `json:"related_record_id"`    // 关联的检测记录
 	CreatedAt       time.Time `json:"created_at"`
 }
 
@@ -26,10 +26,10 @@ const DefaultSessionTitle = "新对话"
 // 每个对话独立保存标题与消息列表；每个用户最多保留 MaxSessionsPerUser 个对话，
 // 超出后创建新对话时自动删除最老的对话及其消息。
 type AgentChatSession struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	Title     string    `gorm:"size:128;default:'新对话'" json:"title"` // 对话标题（首轮问答后可由 AI 自动生成）
-	RecordID  uint      `gorm:"default:0" json:"record_id"`          // 绑定的检测记录（0=不绑定）
+	ID        uint      `json:"id"`
+	UserID    uint      `json:"user_id"`
+	Title     string    `json:"title"`     // 对话标题（首轮问答后可由 AI 自动生成）
+	RecordID  uint      `json:"record_id"` // 绑定的检测记录（0=不绑定）
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -55,6 +55,7 @@ const (
 	ApprovalRejected  = "rejected"
 	ApprovalConsumed  = "consumed" // 已批准且已放行执行（防重放）
 	ApprovalCancelled = "cancelled"
+	ApprovalExpired   = "expired" // 超时未处理，自动失效（不可再批准/执行）
 )
 
 // AgentApproval 危险操作的审批单（对应表 agent_approvals）。
@@ -62,16 +63,17 @@ const (
 // 而是落一条 pending 审批单并推送 tool_confirmation 事件；前端批准后，
 // loop 层据 ArgsKey 命中已批准记录放行执行（消费后置 consumed，防重放）。
 type AgentApproval struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	RecordID  uint      `gorm:"default:0;index" json:"record_id"`
-	ToolName  string    `gorm:"size:64" json:"tool_name"`
-	Args      string    `gorm:"type:text" json:"args"`        // 模型原始参数（JSON）
-	ArgsKey   string    `gorm:"size:512;default:''" json:"-"` // 规范化执行键（如 write:/sandbox/a.txt），用于批准放行匹配
-	ArgsHuman string    `gorm:"type:text" json:"args_human"`  // 人类可读的参数摘要（前端展示）
-	Status    string    `gorm:"size:20;default:pending;index" json:"status"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        uint       `json:"id"`
+	UserID    uint       `json:"user_id"`
+	RecordID  uint       `json:"record_id"`
+	ToolName  string     `json:"tool_name"`
+	Args      string     `json:"args"`        // 模型原始参数（JSON）
+	ArgsKey   string     `json:"-"`           // 规范化执行键（如 write:/sandbox/a.txt），用于批准放行匹配
+	ArgsHuman string     `json:"args_human"`  // 人类可读的参数摘要（前端展示）
+	Status    string     `json:"status"`
+	ExpiresAt *time.Time `json:"expires_at"` // 审批单过期时间；过期后不可批准/执行（nil 视为永不过期，兼容历史数据）
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 // TableName 指定表名
@@ -87,13 +89,13 @@ const (
 // 触达入口：前端 Header 铃铛轮询未读数；点击按 type 跳转
 // （approval → 打开智能助手处理审批；task → 查看运行结果）。
 type AgentNotification struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	Type      string    `gorm:"size:20;index" json:"type"` // approval / task
-	Title     string    `gorm:"size:128" json:"title"`     // 一句话标题
-	Body      string    `gorm:"type:text" json:"body"`     // 详情（人类可读摘要）
-	RefID     uint      `gorm:"default:0" json:"ref_id"`   // 关联业务 ID（审批单 ID / 任务运行 ID）
-	IsRead    bool      `gorm:"default:false;index" json:"is_read"`
+	ID        uint      `json:"id"`
+	UserID    uint      `json:"user_id"`
+	Type      string    `json:"type"` // approval / task
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	RefID     uint      `json:"ref_id"` // 关联业务 ID（审批单 ID / 任务运行 ID）
+	IsRead    bool      `json:"is_read"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -114,11 +116,11 @@ const MemoryMaxPerUser = 20
 // 每轮问答结束后异步沉淀值得跨会话记住的偏好/结论（如"用户习惯把 stain 翻译成污渍"），
 // 下一轮对话注入 system prompt，实现跨会话个性化。
 type AgentMemory struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint      `gorm:"index" json:"user_id"`
-	Content   string    `gorm:"size:200;index" json:"content"` // 单条记忆（≤30 字短句）
-	Source    string    `gorm:"size:20;default:chat" json:"source"`
-	SessionID uint      `gorm:"default:0" json:"session_id"` // 沉淀来源对话（0=非对话来源）
+	ID        uint      `json:"id"`
+	UserID    uint      `json:"user_id"`
+	Content   string    `json:"content"` // 单条记忆（≤30 字短句）
+	Source    string    `json:"source"`
+	SessionID uint      `json:"session_id"` // 沉淀来源对话（0=非对话来源）
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -135,14 +137,14 @@ const (
 // AgentTokenUsage 每轮 TurnLoop / 无人值守运行的 token 消耗（对应表 agent_token_usages）。
 // 用于智能体管理页展示消耗曲线，防止定时任务失控烧钱。
 type AgentTokenUsage struct {
-	ID               uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID           uint      `gorm:"index" json:"user_id"`
-	SessionID        uint      `gorm:"default:0" json:"session_id"` // 交互对话 ID（任务为 0）
-	Kind             string    `gorm:"size:10;index" json:"kind"`   // chat / task
-	Model            string    `gorm:"size:64" json:"model"`
-	PromptTokens     int       `gorm:"default:0" json:"prompt_tokens"`
-	CompletionTokens int       `gorm:"default:0" json:"completion_tokens"`
-	CreatedAt        time.Time `gorm:"index" json:"created_at"`
+	ID               uint      `json:"id"`
+	UserID           uint      `json:"user_id"`
+	SessionID        uint      `json:"session_id"` // 交互对话 ID（任务为 0）
+	Kind             string    `json:"kind"`       // chat / task
+	Model            string    `json:"model"`
+	PromptTokens     int       `json:"prompt_tokens"`
+	CompletionTokens int       `json:"completion_tokens"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 // TableName 指定表名

@@ -167,9 +167,25 @@ func (s *DetectionService) ProcessImage(imagePath, mode string, req *model.Detec
 		}
 	}
 
-	if err := database.DB.Create(record).Error; err != nil {
+	now := time.Now()
+	record.CreatedAt = now
+	record.UpdatedAt = now
+
+	res, err := database.DB.Exec(
+		"INSERT INTO detection_records (user_id, image_path, result_image_path, thumbnail_path, blade_type, blade_id, object, result, defect_type, confidence, defect_area, defect_regions, description, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		record.UserID, record.ImagePath, record.ResultImagePath, record.ThumbnailPath,
+		record.BladeType, record.BladeID, record.Object, record.Result, string(record.DefectType),
+		record.Confidence, record.DefectArea, record.DefectRegions, record.Description,
+		record.Source, record.CreatedAt, record.UpdatedAt,
+	)
+	if err != nil {
 		return nil, fmt.Errorf("保存检测记录失败: %w", err)
 	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("保存检测记录失败: %w", err)
+	}
+	record.ID = uint(id)
 
 	// 异步写入 Milvus 相似案例索引（失败仅记日志，不阻塞检测主流程）
 	go s.indexToMilvus(record, mode, result.MaskBox)
@@ -323,11 +339,15 @@ func (s *DetectionService) BatchProcess(imagePaths []string, mode string, req *m
 
 // GetResult 获取检测结果
 func (s *DetectionService) GetResult(id uint) (*model.DetectionResultResponse, error) {
-	var record model.DetectionRecord
-	if err := database.DB.First(&record, id).Error; err != nil {
+	row := database.DB.QueryRow(
+		"SELECT "+model.DetectionRecordColumns+" FROM detection_records WHERE id = ? AND deleted_at IS NULL",
+		id,
+	)
+	record, err := model.ScanDetectionRecord(row)
+	if err != nil {
 		return nil, fmt.Errorf("检测记录不存在: %d", id)
 	}
-	return s.ToResponse(&record), nil
+	return s.ToResponse(record), nil
 }
 
 func (s *DetectionService) toResponse(r *model.DetectionRecord) *model.DetectionResultResponse {
@@ -354,8 +374,24 @@ func (s *DetectionService) toResponse(r *model.DetectionRecord) *model.Detection
 
 // GetRecords 获取所有检测记录（从 MySQL 查询）
 func (s *DetectionService) GetRecords() []*model.DetectionRecord {
-	var records []*model.DetectionRecord
-	database.DB.Order("created_at DESC").Find(&records)
+	records := []*model.DetectionRecord{}
+	if database.DB == nil {
+		return records
+	}
+	rows, err := database.DB.Query(
+		"SELECT " + model.DetectionRecordColumns + " FROM detection_records WHERE deleted_at IS NULL ORDER BY created_at DESC",
+	)
+	if err != nil {
+		return records
+	}
+	defer rows.Close()
+	for rows.Next() {
+		r, err := model.ScanDetectionRecord(rows)
+		if err != nil {
+			continue
+		}
+		records = append(records, r)
+	}
 	return records
 }
 
@@ -366,7 +402,11 @@ func (s *DetectionService) ToResponse(r *model.DetectionRecord) *model.Detection
 
 // DeleteRecord 删除指定记录
 func (s *DetectionService) DeleteRecord(id uint) error {
-	if err := database.DB.Delete(&model.DetectionRecord{}, id).Error; err != nil {
+	now := time.Now()
+	if _, err := database.DB.Exec(
+		"UPDATE detection_records SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+		now, now, id,
+	); err != nil {
 		return fmt.Errorf("删除记录失败: %w", err)
 	}
 	// 异步同步删除 Milvus 向量（失败仅记日志，不影响删除主流程）

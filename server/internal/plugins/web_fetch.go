@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -107,15 +108,12 @@ func webFetchExecutor(tctx *agent.ToolContext, args json.RawMessage) (any, error
 	return fetchPageText(webFetchClient(), target)
 }
 
-// rejectPrivateWebTarget SSRF 防护：目标主机解析后必须是公网地址。
-func rejectPrivateWebTarget(target string) error {
-	u, err := url.Parse(target)
-	if err != nil {
-		return err
-	}
-	host := u.Hostname()
+// resolvePublicIPs 解析主机名为 IP 列表，并要求全部为公网地址（任一命中内网/保留段即整体拒绝）。
+// 字面量 IP 不做 DNS；localhost/.localhost/.local 直接拒绝。
+func resolvePublicIPs(ctx context.Context, host string) ([]net.IP, error) {
+	host = strings.TrimSpace(host)
 	if host == "" {
-		return errors.New("缺少主机名")
+		return nil, errors.New("缺少主机名")
 	}
 	var ips []net.IP
 	if ip := net.ParseIP(host); ip != nil {
@@ -123,27 +121,64 @@ func rejectPrivateWebTarget(target string) error {
 	} else {
 		lhost := strings.ToLower(host)
 		if lhost == "localhost" || strings.HasSuffix(lhost, ".localhost") || strings.HasSuffix(lhost, ".local") {
-			return errors.New("禁止访问本机/本地地址")
+			return nil, errors.New("禁止访问本机/本地地址")
 		}
-		addrs, err := net.LookupHost(lhost)
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, lhost)
 		if err != nil {
-			return fmt.Errorf("域名解析失败: %w", err)
+			return nil, fmt.Errorf("域名解析失败: %w", err)
 		}
 		for _, a := range addrs {
-			if ip := net.ParseIP(a); ip != nil {
-				ips = append(ips, ip)
+			if a.IP != nil {
+				ips = append(ips, a.IP)
 			}
 		}
 	}
 	if len(ips) == 0 {
-		return errors.New("无法解析主机地址")
+		return nil, errors.New("无法解析主机地址")
 	}
 	for _, ip := range ips {
 		if isBlockedIP(ip) {
-			return fmt.Errorf("禁止访问内网/本机/保留地址 %s", ip)
+			return nil, fmt.Errorf("禁止访问内网/本机/保留地址 %s", ip)
 		}
 	}
-	return nil
+	return ips, nil
+}
+
+// rejectPrivateWebTarget SSRF 防护：目标主机解析后必须是公网地址。
+func rejectPrivateWebTarget(target string) error {
+	u, err := url.Parse(target)
+	if err != nil {
+		return err
+	}
+	_, err = resolvePublicIPs(context.Background(), u.Hostname())
+	return err
+}
+
+// safeDialContext 在真正建立连接时重新解析并校验 IP，然后直接拨打已校验的 IP 字面量。
+// 由于连接阶段不会再做第二次 DNS 解析，消除了"校验时是公网 IP、连接时变成内网 IP"的
+// DNS rebinding 时间差窗口（TLS SNI 仍由 http.Transport 按 URL 主机名自动设置）。
+func safeDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	ips, err := resolvePublicIPs(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	d := &net.Dialer{Timeout: 5 * time.Second}
+	var lastErr error
+	for _, ip := range ips {
+		conn, derr := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if derr == nil {
+			return conn, nil
+		}
+		lastErr = derr
+	}
+	if lastErr == nil {
+		lastErr = errors.New("没有可用的公网地址")
+	}
+	return nil, lastErr
 }
 
 // isBlockedIP 判断 IP 是否可能指向内网/本机/云元数据等敏感网段。
@@ -169,21 +204,28 @@ func isBlockedIP(ip net.IP) bool {
 		(ip4[0] == 192 && ip4[1] == 168) {
 		return true
 	}
-	// 169.254/16 链路本地、100.64/10 CGNAT(RFC6598)、224/4+ 组播/保留、192.0.0.0/24 保留
-	return (ip4[0] == 169 && ip4[1] == 254) ||
+	// 0.0.0.0/8 "本网络"、169.254/16 链路本地、100.64/10 CGNAT(RFC6598)、
+	// 198.18/15 基准测试保留段、192.0.0.0/24 保留、TEST-NET-1/2/3 文档保留段、224/4+ 组播/保留
+	return ip4[0] == 0 ||
+		(ip4[0] == 169 && ip4[1] == 254) ||
 		(ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127) ||
-		ip4[0] >= 224 ||
-		(ip4[0] == 192 && ip4[1] == 0 && ip4[2] == 0)
+		(ip4[0] == 198 && (ip4[1] == 18 || ip4[1] == 19)) ||
+		(ip4[0] == 192 && ip4[1] == 0 && ip4[2] == 0) ||
+		(ip4[0] == 192 && ip4[1] == 0 && ip4[2] == 2) ||
+		(ip4[0] == 198 && ip4[1] == 51 && ip4[2] == 100) ||
+		(ip4[0] == 203 && ip4[1] == 0 && ip4[2] == 113) ||
+		ip4[0] >= 224
 }
 
 // webFetchClient 构造带超时、禁用 keep-alive、且每一跳重定向都做 SSRF 校验的客户端。
+// 连接层使用 safeDialContext：每次建连都重新解析并直接拨打已校验的公网 IP，防 DNS rebinding。
 func webFetchClient() *http.Client {
 	return &http.Client{
 		Timeout: webFetchTimeout,
 		Transport: &http.Transport{
 			DisableKeepAlives:   true,
 			TLSHandshakeTimeout: 5 * time.Second,
-			DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+			DialContext:         safeDialContext,
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= webFetchMaxRedirects {
@@ -289,8 +331,8 @@ func extractMedia(pageURL string, body []byte) (images []map[string]string, vide
 		if a := reMediaAlt.FindStringSubmatch(tag); len(a) >= 2 {
 			alt = strings.TrimSpace(a[1])
 			if len(alt) > 60 {
-			alt = string([]rune(alt)[:60]) // 按 rune 截断，避免切坏多字节字符
-		}
+				alt = string([]rune(alt)[:60]) // 按 rune 截断，避免切坏多字节字符
+			}
 		}
 		images = append(images, map[string]string{"url": u, "alt": alt})
 	}

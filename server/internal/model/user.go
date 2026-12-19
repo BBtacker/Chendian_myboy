@@ -2,21 +2,19 @@ package model
 
 import (
 	"time"
-
-	"gorm.io/gorm"
 )
 
 // User 用户模型
 type User struct {
-	ID        uint           `gorm:"primarykey" json:"id"`
-	Username  string         `gorm:"uniqueIndex;size:50;not null" json:"username"`
-	Password  string         `gorm:"size:255;not null" json:"-"`
-	RealName  string         `gorm:"size:50" json:"real_name"`
-	Role      string         `gorm:"size:20;default:operator" json:"role"` // admin, operator, inspector
-	Phone     string         `gorm:"size:20" json:"phone"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	ID        uint       `json:"id"`
+	Username  string     `json:"username"`
+	Password  string     `json:"-"`
+	RealName  string     `json:"real_name"`
+	Role      string     `json:"role"` // admin, operator, inspector
+	Phone     string     `json:"phone"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"-"`
 }
 
 // LoginRequest 登录请求

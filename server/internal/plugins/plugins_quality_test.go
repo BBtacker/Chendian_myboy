@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"archive/zip"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,8 +11,7 @@ import (
 
 	"github.com/BBtacker/BCDD/server/internal/agent"
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/driver/mysql"
-	"gorm.io/gorm"
+	_ "github.com/go-sql-driver/mysql"
 )
 
 // testDSN 从环境变量 TEST_DB_DSN 读取，避免把真实密码写进仓库。
@@ -22,22 +22,30 @@ func testDSN() string {
 	return "root:@tcp(127.0.0.1:3306)/bcdd?charset=utf8mb4&parseTime=True&loc=Local"
 }
 
-func openTestDB(t *testing.T) *gorm.DB {
+func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := gorm.Open(mysql.Open(testDSN()), &gorm.Config{})
+	db, err := sql.Open("mysql", testDSN())
 	if err != nil {
+		t.Skipf("MySQL 不可用，跳过集成校验: %v", err)
+	}
+	if err := db.Ping(); err != nil {
+		db.Close()
 		t.Skipf("MySQL 不可用，跳过集成校验: %v", err)
 	}
 	return db
 }
 
-func tctx(db *gorm.DB) *agent.ToolContext { return &agent.ToolContext{DB: db} }
+func tctx(db *sql.DB) *agent.ToolContext { return &agent.ToolContext{DB: db} }
 
 // firstNGID 取最早一条 NG 记录 ID。
-func firstNGID(t *testing.T, db *gorm.DB) (uint, bool) {
+func firstNGID(t *testing.T, db *sql.DB) (uint, bool) {
 	t.Helper()
 	var id uint
-	if err := db.Model(&model.DetectionRecord{}).Where("result=?", "ng").Order("id ASC").Limit(1).Pluck("id", &id).Error; err != nil {
+	err := db.QueryRow("SELECT id FROM detection_records WHERE result = ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1", "ng").Scan(&id)
+	if err == sql.ErrNoRows {
+		return 0, false
+	}
+	if err != nil {
 		t.Skipf("查询 NG 记录失败: %v", err)
 	}
 	return id, id != 0
@@ -56,7 +64,7 @@ func mustOK(t *testing.T, out any) map[string]any {
 }
 
 // exec 直通封装：构造 *agent.ToolContext{DB} 并调用真实 executor。
-func exec(t *testing.T, db *gorm.DB, fn func(*gorm.DB, json.RawMessage) (any, error), raw json.RawMessage) map[string]any {
+func exec(t *testing.T, db *sql.DB, fn func(*sql.DB, json.RawMessage) (any, error), raw json.RawMessage) map[string]any {
 	t.Helper()
 	out, err := fn(db, raw)
 	if err != nil {
@@ -66,13 +74,13 @@ func exec(t *testing.T, db *gorm.DB, fn func(*gorm.DB, json.RawMessage) (any, er
 }
 
 // 三个直通函数：以 agent.ToolContext 调用对应真实 executor，保证被测即所写。
-func generateReportViaQC(db *gorm.DB, raw json.RawMessage) (any, error) {
+func generateReportViaQC(db *sql.DB, raw json.RawMessage) (any, error) {
 	return qualityReportExecutor(tctx(db), raw)
 }
-func checkComplianceViaQC(db *gorm.DB, raw json.RawMessage) (any, error) {
+func checkComplianceViaQC(db *sql.DB, raw json.RawMessage) (any, error) {
 	return sopGuardExecutor(tctx(db), raw)
 }
-func analyzeImageViaQC(db *gorm.DB, raw json.RawMessage) (any, error) {
+func analyzeImageViaQC(db *sql.DB, raw json.RawMessage) (any, error) {
 	return imageVisionExecutor(tctx(db), raw)
 }
 
@@ -264,7 +272,7 @@ func TestExportReport_DocxGenerated(t *testing.T) {
 	c.ReportDir = dir
 
 	raw, _ := json.Marshal(map[string]any{"record_id": id, "format": "docx", "include_suggestion": true})
-	m := exec(t, db, func(d *gorm.DB, raw json.RawMessage) (any, error) {
+	m := exec(t, db, func(d *sql.DB, raw json.RawMessage) (any, error) {
 		return exportReportExecutor(c, raw)
 	}, raw)
 

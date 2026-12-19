@@ -3,9 +3,6 @@ package agent
 import (
 	"log"
 	"time"
-
-	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // Token 用量统计：每轮 TurnLoop / 无人值守运行的 prompt/completion tokens 落库
@@ -20,15 +17,10 @@ func (k *AgentKernel) recordTokenUsage(userID, sessionID uint, kind string, prom
 	if k.cfg != nil {
 		modelName = k.cfg.LLMModel
 	}
-	row := &model.AgentTokenUsage{
-		UserID:           userID,
-		SessionID:        sessionID,
-		Kind:             kind,
-		Model:            modelName,
-		PromptTokens:     prompt,
-		CompletionTokens: completion,
-	}
-	if err := k.db.Create(row).Error; err != nil {
+	if _, err := k.db.Exec(
+		"INSERT INTO agent_token_usages (user_id, session_id, kind, model, prompt_tokens, completion_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		userID, sessionID, kind, modelName, prompt, completion, time.Now(),
+	); err != nil {
 		log.Printf("[Usage] token 用量落库失败: %v", err)
 	}
 }
@@ -50,20 +42,29 @@ func (k *AgentKernel) DailyTokenUsage(userID uint, days int) []DailyUsageRow {
 		days = 14
 	}
 	since := time.Now().AddDate(0, 0, -days+1).Format("2006-01-02") + " 00:00:00"
-	rows := []DailyUsageRow{}
-	err := k.db.Raw(`
-		SELECT DATE(created_at) AS date,
+	rows, err := k.db.Query(`
+		SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date,
 		       COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
 		       COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
 		       COUNT(*) AS turns
 		FROM agent_token_usages
 		WHERE user_id = ? AND created_at >= ?
-		GROUP BY DATE(created_at)
+		GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')
 		ORDER BY date ASC`,
-		userID, since).Scan(&rows).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
+		userID, since)
+	if err != nil {
 		log.Printf("[Usage] 日聚合查询失败: %v", err)
 		return nil
 	}
-	return rows
+	defer rows.Close()
+	out := []DailyUsageRow{}
+	for rows.Next() {
+		var r DailyUsageRow
+		if err := rows.Scan(&r.Date, &r.PromptTokens, &r.CompletionTokens, &r.Turns); err != nil {
+			log.Printf("[Usage] 日聚合扫描失败: %v", err)
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }

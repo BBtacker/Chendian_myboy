@@ -2,8 +2,6 @@ package model
 
 import (
 	"time"
-
-	"gorm.io/gorm"
 )
 
 // DefectType 缺陷类型
@@ -23,24 +21,24 @@ const (
 
 // DetectionRecord 检测记录
 type DetectionRecord struct {
-	ID              uint           `gorm:"primarykey" json:"id"`
-	UserID          uint           `gorm:"index;not null" json:"user_id"`
-	ImagePath       string         `gorm:"size:500;not null" json:"image_path"`
-	ResultImagePath string         `gorm:"size:500" json:"result_image_path"` // MoEClip 标注图（红色缺陷区域）
-	ThumbnailPath   string         `gorm:"size:500" json:"thumbnail_path"`
-	BladeType       string         `gorm:"size:50" json:"blade_type"`         // 刀片类型
-	BladeID         string         `gorm:"size:100" json:"blade_id"`          // 刀片编号
-	Object          string         `gorm:"size:100" json:"object"`            // general 模式待检物体英文名（如 pcb、capsule）
-	Result          string         `gorm:"size:20;not null" json:"result"`    // ok / ng
-	DefectType      DefectType     `gorm:"size:20" json:"defect_type"`        // 缺陷类型
-	Confidence      float64        `json:"confidence"`                        // 置信度
-	DefectArea      float64        `json:"defect_area"`                       // 缺陷面积百分比
-	DefectRegions   string         `gorm:"type:text" json:"defect_regions"`   // 缺陷区域坐标 JSON
-	Description     string         `gorm:"type:text" json:"description"`      // 检测描述
-	Source          string         `gorm:"size:20;default:web" json:"source"` // web / mobile
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
-	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
+	ID              uint       `json:"id"`
+	UserID          uint       `json:"user_id"`
+	ImagePath       string     `json:"image_path"`
+	ResultImagePath string     `json:"result_image_path"` // MoEClip 标注图（红色缺陷区域）
+	ThumbnailPath   string     `json:"thumbnail_path"`
+	BladeType       string     `json:"blade_type"`   // 刀片类型
+	BladeID         string     `json:"blade_id"`     // 刀片编号
+	Object          string     `json:"object"`       // general 模式待检物体英文名（如 pcb、capsule）
+	Result          string     `json:"result"`       // ok / ng
+	DefectType      DefectType `json:"defect_type"`  // 缺陷类型
+	Confidence      float64    `json:"confidence"`   // 置信度
+	DefectArea      float64    `json:"defect_area"`  // 缺陷面积百分比
+	DefectRegions   string     `json:"defect_regions"`
+	Description     string     `json:"description"`
+	Source          string     `json:"source"` // web / mobile
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	DeletedAt       *time.Time `json:"-"`
 }
 
 // DetectionUploadRequest 检测上传请求

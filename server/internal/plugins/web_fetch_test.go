@@ -1,6 +1,8 @@
 package plugins
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,6 +50,44 @@ func TestWebFetch_RejectsPrivateTarget(t *testing.T) {
 		if err := rejectPrivateWebTarget(target); err != nil {
 			t.Errorf("公网目标 %q 不应被拒绝: %v", target, err)
 		}
+	}
+}
+
+// TestWebFetch_BlockedIPRanges 校验新增的保留网段与 IPv4-mapped IPv6 变形写法同样被拦截。
+func TestWebFetch_BlockedIPRanges(t *testing.T) {
+	blocked := []string{
+		"0.0.0.0", "0.1.2.3", // 0.0.0.0/8
+		"198.18.0.1", "198.19.255.254", // 基准测试保留段
+		"192.0.2.1", "198.51.100.1", "203.0.113.1", // TEST-NET
+		"::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:169.254.169.254", // IPv4-mapped IPv6
+		"fc00::1", "fe80::1", "::1",
+	}
+	for _, s := range blocked {
+		ip := net.ParseIP(s)
+		if ip == nil {
+			t.Fatalf("测试用例 IP 非法: %s", s)
+		}
+		if !isBlockedIP(ip) {
+			t.Errorf("%s 应被判为敏感地址并拦截", s)
+		}
+	}
+	for _, s := range []string{"8.8.8.8", "1.1.1.1", "2001:4860:4860::8888"} {
+		if isBlockedIP(net.ParseIP(s)) {
+			t.Errorf("公网地址 %s 不应被拦截", s)
+		}
+	}
+}
+
+// TestWebFetch_ResolvePublicIPs 校验连接期解析函数：字面量内网/映射地址直接拒绝。
+func TestWebFetch_ResolvePublicIPs(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "::1", "::ffff:10.0.0.1", "0.0.0.0", "10.1.2.3"} {
+		if _, err := resolvePublicIPs(context.Background(), host); err == nil {
+			t.Errorf("resolvePublicIPs(%q) 应拒绝内网/保留地址", host)
+		}
+	}
+	ips, err := resolvePublicIPs(context.Background(), "8.8.8.8")
+	if err != nil || len(ips) != 1 {
+		t.Errorf("resolvePublicIPs(8.8.8.8) 应放行: ips=%v err=%v", ips, err)
 	}
 }
 

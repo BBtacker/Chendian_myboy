@@ -1,10 +1,11 @@
 package agent
 
 import (
+	"database/sql"
 	"log"
+	"time"
 
 	"github.com/BBtacker/BCDD/server/internal/model"
-	"gorm.io/gorm"
 )
 
 // 通知中心（Notification Center）内核侧实现。
@@ -13,18 +14,14 @@ import (
 // 通知写失败仅记日志（通知是锦上添花，绝不阻塞主流程）。
 
 // PushNotification 写入一条用户通知（供 loop/scheduler 调用；db 为 nil 时静默跳过）。
-func PushNotification(db *gorm.DB, userID uint, typ, title, body string, refID uint) {
+func PushNotification(db *sql.DB, userID uint, typ, title, body string, refID uint) {
 	if db == nil || title == "" {
 		return
 	}
-	n := &model.AgentNotification{
-		UserID: userID,
-		Type:   typ,
-		Title:  title,
-		Body:   body,
-		RefID:  refID,
-	}
-	if err := db.Create(n).Error; err != nil {
+	if _, err := db.Exec(
+		"INSERT INTO agent_notifications (user_id, type, title, body, ref_id, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		userID, typ, title, body, refID, false, time.Now(),
+	); err != nil {
 		log.Printf("[Notify] 写入通知失败: %v", err)
 	}
 }
@@ -37,9 +34,24 @@ func (k *AgentKernel) ListNotifications(userID uint, limit int) []model.AgentNot
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
-	rows := []model.AgentNotification{}
-	k.db.Where("user_id = ?", userID).Order("id DESC").Limit(limit).Find(&rows)
-	return rows
+	rows, err := k.db.Query(
+		"SELECT "+model.AgentNotificationCols+" FROM agent_notifications WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+		userID, limit,
+	)
+	if err != nil {
+		log.Printf("[Notify] 查询通知列表失败: %v", err)
+		return []model.AgentNotification{}
+	}
+	defer rows.Close()
+	out := []model.AgentNotification{}
+	for rows.Next() {
+		n, err := model.ScanAgentNotification(rows)
+		if err != nil {
+			continue
+		}
+		out = append(out, *n)
+	}
+	return out
 }
 
 // UnreadNotificationCount 返回未读通知数。
@@ -48,7 +60,10 @@ func (k *AgentKernel) UnreadNotificationCount(userID uint) int64 {
 		return 0
 	}
 	var n int64
-	k.db.Model(&model.AgentNotification{}).Where("user_id = ? AND is_read = ?", userID, false).Count(&n)
+	if err := k.db.QueryRow("SELECT COUNT(*) FROM agent_notifications WHERE user_id = ? AND is_read = 0", userID).Scan(&n); err != nil {
+		log.Printf("[Notify] 查询未读数失败: %v", err)
+		return 0
+	}
 	return n
 }
 
@@ -58,12 +73,22 @@ func (k *AgentKernel) MarkNotificationsRead(userID uint, ids []uint, all bool) i
 	if k.db == nil {
 		return 0
 	}
-	q := k.db.Model(&model.AgentNotification{}).Where("user_id = ? AND is_read = ?", userID, false)
-	if len(ids) > 0 {
-		q = q.Where("id IN ?", ids)
-	} else if !all {
+	if len(ids) == 0 && !all {
 		return 0
 	}
-	res := q.Update("is_read", true)
-	return res.RowsAffected
+	query := "UPDATE agent_notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0"
+	args := []any{userID}
+	if len(ids) > 0 {
+		query += " AND id IN (" + placeholders(len(ids)) + ")"
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	res, err := k.db.Exec(query, args...)
+	if err != nil {
+		log.Printf("[Notify] 标记已读失败: %v", err)
+		return 0
+	}
+	n, _ := res.RowsAffected()
+	return n
 }

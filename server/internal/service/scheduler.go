@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,7 +15,6 @@ import (
 	"github.com/BBtacker/BCDD/server/internal/database"
 	"github.com/BBtacker/BCDD/server/internal/model"
 	"github.com/robfig/cron/v3"
-	"gorm.io/gorm"
 )
 
 // SchedulerService Agent 定时任务调度器。
@@ -24,7 +24,7 @@ import (
 type SchedulerService struct {
 	cfg     *config.Config
 	kernel  *agent.AgentKernel
-	db      *gorm.DB
+	db      *sql.DB
 	c       *cron.Cron
 	mu      sync.Mutex
 	entries map[uint]cron.EntryID // 任务 ID → cron 条目
@@ -37,6 +37,24 @@ func NewSchedulerService(cfg *config.Config, kernel *agent.AgentKernel) *Schedul
 		db:      database.DB,
 		entries: map[uint]cron.EntryID{},
 	}
+}
+
+// queryTasks 查询定时任务列表。
+func (s *SchedulerService) queryTasks(query string, args ...any) ([]model.AgentScheduledTask, error) {
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []model.AgentScheduledTask{}
+	for rows.Next() {
+		t, err := model.ScanAgentScheduledTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *t)
+	}
+	return out, nil
 }
 
 // Start 启动调度器并恢复已启用任务（服务重启后的任务恢复入口）。
@@ -55,8 +73,8 @@ func (s *SchedulerService) Start() error {
 		log.Printf("[Scheduler] 当日合格率巡检已启动（每小时一次，阈值 %.0f%%）", passRateThreshold*100)
 	}
 
-	var tasks []model.AgentScheduledTask
-	if err := s.db.Where("enabled = ?", true).Find(&tasks).Error; err != nil {
+	tasks, err := s.queryTasks("SELECT " + model.AgentScheduledCols + " FROM agent_scheduled_tasks WHERE enabled = 1")
+	if err != nil {
 		return fmt.Errorf("加载定时任务失败: %w", err)
 	}
 	recovered := 0
@@ -97,7 +115,7 @@ func (s *SchedulerService) register(task *model.AgentScheduledTask) error {
 
 	// 维护 NextRunAt（仅展示用）；失败不影响调度
 	next := sched.Next(time.Now())
-	s.db.Model(&model.AgentScheduledTask{}).Where("id = ?", task.ID).Update("next_run_at", next)
+	_, _ = s.db.Exec("UPDATE agent_scheduled_tasks SET next_run_at = ?, updated_at = ? WHERE id = ?", next, time.Now(), task.ID)
 	return nil
 }
 
@@ -131,18 +149,17 @@ func (s *SchedulerService) reload(task *model.AgentScheduledTask) {
 func (s *SchedulerService) ListTasks() []model.AgentScheduledTask {
 	tasks := []model.AgentScheduledTask{}
 	if s.db != nil {
-		s.db.Order("id ASC").Find(&tasks)
+		if rows, err := s.queryTasks("SELECT " + model.AgentScheduledCols + " FROM agent_scheduled_tasks ORDER BY id ASC"); err == nil {
+			tasks = rows
+		}
 	}
 	return tasks
 }
 
 // GetTask 按 ID 取任务。
 func (s *SchedulerService) GetTask(id uint) (*model.AgentScheduledTask, error) {
-	var t model.AgentScheduledTask
-	if err := s.db.First(&t, id).Error; err != nil {
-		return nil, err
-	}
-	return &t, nil
+	row := s.db.QueryRow("SELECT "+model.AgentScheduledCols+" FROM agent_scheduled_tasks WHERE id = ?", id)
+	return model.ScanAgentScheduledTask(row)
 }
 
 // CreateTask 新建任务并按需调度。
@@ -150,6 +167,7 @@ func (s *SchedulerService) CreateTask(req *model.AgentScheduledTaskRequest) (*mo
 	if err := validateCron(req.CronExpr); err != nil {
 		return nil, err
 	}
+	now := time.Now()
 	task := &model.AgentScheduledTask{
 		Name:           strings.TrimSpace(req.Name),
 		CronExpr:       strings.TrimSpace(req.CronExpr),
@@ -157,10 +175,21 @@ func (s *SchedulerService) CreateTask(req *model.AgentScheduledTaskRequest) (*mo
 		ToolWhitelist:  marshalStringList(req.ToolWhitelist),
 		ReportEnabled:  req.ReportEnabled,
 		Enabled:        req.Enabled,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
-	if err := s.db.Create(task).Error; err != nil {
+	res, err := s.db.Exec(
+		"INSERT INTO agent_scheduled_tasks (name, cron_expr, prompt_template, tool_whitelist, report_enabled, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		task.Name, task.CronExpr, task.PromptTemplate, task.ToolWhitelist, task.ReportEnabled, task.Enabled, task.CreatedAt, task.UpdatedAt,
+	)
+	if err != nil {
 		return nil, err
 	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	task.ID = uint(id)
 	s.reload(task)
 	return task, nil
 }
@@ -180,7 +209,11 @@ func (s *SchedulerService) UpdateTask(id uint, req *model.AgentScheduledTaskRequ
 	task.ToolWhitelist = marshalStringList(req.ToolWhitelist)
 	task.ReportEnabled = req.ReportEnabled
 	task.Enabled = req.Enabled
-	if err := s.db.Save(task).Error; err != nil {
+	task.UpdatedAt = time.Now()
+	if _, err := s.db.Exec(
+		"UPDATE agent_scheduled_tasks SET name = ?, cron_expr = ?, prompt_template = ?, tool_whitelist = ?, report_enabled = ?, enabled = ?, updated_at = ? WHERE id = ?",
+		task.Name, task.CronExpr, task.PromptTemplate, task.ToolWhitelist, task.ReportEnabled, task.Enabled, task.UpdatedAt, task.ID,
+	); err != nil {
 		return nil, err
 	}
 	s.reload(task)
@@ -193,12 +226,18 @@ func (s *SchedulerService) DeleteTask(id uint) error {
 		return err
 	}
 	s.unregister(id)
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("task_id = ?", id).Delete(&model.AgentTaskRun{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&model.AgentScheduledTask{}, id).Error
-	})
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM agent_task_runs WHERE task_id = ?", id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("DELETE FROM agent_scheduled_tasks WHERE id = ?", id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ToggleTask 启停任务。
@@ -208,7 +247,8 @@ func (s *SchedulerService) ToggleTask(id uint, enabled bool) (*model.AgentSchedu
 		return nil, err
 	}
 	task.Enabled = enabled
-	if err := s.db.Save(task).Error; err != nil {
+	task.UpdatedAt = time.Now()
+	if _, err := s.db.Exec("UPDATE agent_scheduled_tasks SET enabled = ?, updated_at = ? WHERE id = ?", enabled, task.UpdatedAt, task.ID); err != nil {
 		return nil, err
 	}
 	s.reload(task)
@@ -222,11 +262,19 @@ func (s *SchedulerService) RunNow(id uint) (uint, error) {
 		return 0, err
 	}
 	run := &model.AgentTaskRun{TaskID: task.ID, StartedAt: time.Now(), Status: model.TaskRunRunning}
-	if err := s.db.Create(run).Error; err != nil {
+	res, err := s.db.Exec(
+		"INSERT INTO agent_task_runs (task_id, started_at, status) VALUES (?, ?, ?)",
+		run.TaskID, run.StartedAt, run.Status,
+	)
+	if err != nil {
 		return 0, err
 	}
-	go s.executeRun(task, run.ID)
-	return run.ID, nil
+	runID, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	go s.executeRun(task, uint(runID))
+	return uint(runID), nil
 }
 
 // ListRuns 某任务的运行历史（时间倒序）。
@@ -235,19 +283,31 @@ func (s *SchedulerService) ListRuns(taskID uint, limit int) []model.AgentTaskRun
 		limit = 20
 	}
 	runs := []model.AgentTaskRun{}
-	if s.db != nil {
-		s.db.Where("task_id = ?", taskID).Order("id DESC").Limit(limit).Find(&runs)
+	if s.db == nil {
+		return runs
+	}
+	rows, err := s.db.Query(
+		"SELECT "+model.AgentTaskRunColumns+" FROM agent_task_runs WHERE task_id = ? ORDER BY id DESC LIMIT ?",
+		taskID, limit,
+	)
+	if err != nil {
+		return runs
+	}
+	defer rows.Close()
+	for rows.Next() {
+		r, err := model.ScanAgentTaskRun(rows)
+		if err != nil {
+			continue
+		}
+		runs = append(runs, *r)
 	}
 	return runs
 }
 
 // GetRun 单条运行记录（前端轮询手动运行结果用）。
 func (s *SchedulerService) GetRun(id uint) (*model.AgentTaskRun, error) {
-	var r model.AgentTaskRun
-	if err := s.db.First(&r, id).Error; err != nil {
-		return nil, err
-	}
-	return &r, nil
+	row := s.db.QueryRow("SELECT "+model.AgentTaskRunColumns+" FROM agent_task_runs WHERE id = ?", id)
+	return model.ScanAgentTaskRun(row)
 }
 
 // ---------- 执行 ----------
@@ -259,11 +319,20 @@ func (s *SchedulerService) execute(taskID uint) {
 		return
 	}
 	run := &model.AgentTaskRun{TaskID: task.ID, StartedAt: time.Now(), Status: model.TaskRunRunning}
-	if err := s.db.Create(run).Error; err != nil {
+	res, err := s.db.Exec(
+		"INSERT INTO agent_task_runs (task_id, started_at, status) VALUES (?, ?, ?)",
+		run.TaskID, run.StartedAt, run.Status,
+	)
+	if err != nil {
 		log.Printf("[Scheduler] 落运行记录失败: %v", err)
 		return
 	}
-	go s.executeRun(task, run.ID)
+	runID, err := res.LastInsertId()
+	if err != nil {
+		log.Printf("[Scheduler] 获取运行记录 ID 失败: %v", err)
+		return
+	}
+	go s.executeRun(task, uint(runID))
 }
 
 // executeRun 执行一次任务：渲染模板 → 无人值守运行 → 回写运行记录与任务时间。
@@ -272,9 +341,10 @@ func (s *SchedulerService) executeRun(task *model.AgentScheduledTask, runID uint
 		if r := recover(); r != nil {
 			log.Printf("[Scheduler] 任务 %q panic: %v", task.Name, r)
 			now := time.Now()
-			s.db.Model(&model.AgentTaskRun{}).Where("id = ?", runID).Updates(map[string]any{
-				"status": model.TaskRunFailed, "finished_at": now, "error_msg": fmt.Sprintf("内部 panic: %v", r),
-			})
+			_, _ = s.db.Exec(
+				"UPDATE agent_task_runs SET status = ?, finished_at = ?, error_msg = ? WHERE id = ?",
+				model.TaskRunFailed, now, fmt.Sprintf("内部 panic: %v", r), runID,
+			)
 		}
 	}()
 
@@ -289,22 +359,28 @@ func (s *SchedulerService) executeRun(task *model.AgentScheduledTask, runID uint
 
 	text, files, err := s.kernel.RunHeadless(context.Background(), 1, prompt, whitelist, log.Printf)
 	now := time.Now()
-	updates := map[string]any{"finished_at": now}
+	reportFile := ""
 	if err != nil {
-		updates["status"] = model.TaskRunFailed
-		updates["error_msg"] = truncateStr(err.Error(), 500)
-		updates["result_summary"] = text
+		if _, e := s.db.Exec(
+			"UPDATE agent_task_runs SET status = ?, finished_at = ?, error_msg = ?, result_summary = ? WHERE id = ?",
+			model.TaskRunFailed, now, truncateStr(err.Error(), 500), text, runID,
+		); e != nil {
+			log.Printf("[Scheduler] 回写失败记录失败: %v", e)
+		}
 		log.Printf("[Scheduler] 任务 %q 运行失败: %v", task.Name, err)
 	} else {
-		updates["status"] = model.TaskRunSuccess
-		updates["result_summary"] = text
 		if len(files) > 0 {
-			updates["report_file"] = strings.TrimPrefix(files[len(files)-1], "/reports/")
+			reportFile = strings.TrimPrefix(files[len(files)-1], "/reports/")
+		}
+		if _, e := s.db.Exec(
+			"UPDATE agent_task_runs SET status = ?, finished_at = ?, result_summary = ?, report_file = ?, error_msg = '' WHERE id = ?",
+			model.TaskRunSuccess, now, text, reportFile, runID,
+		); e != nil {
+			log.Printf("[Scheduler] 回写成功记录失败: %v", e)
 		}
 		log.Printf("[Scheduler] 任务 %q 运行完成 (run=%d, 报告=%d 个)", task.Name, runID, len(files))
 	}
-	s.db.Model(&model.AgentTaskRun{}).Where("id = ?", runID).Updates(updates)
-	s.db.Model(&model.AgentScheduledTask{}).Where("id = ?", task.ID).Update("last_run_at", now)
+	_, _ = s.db.Exec("UPDATE agent_scheduled_tasks SET last_run_at = ?, updated_at = ? WHERE id = ?", now, now, task.ID)
 
 	// 运行结果写入通知中心（成功/失败均触达，用户点击可查看运行详情）
 	notify := func(title, body string) {
@@ -314,8 +390,8 @@ func (s *SchedulerService) executeRun(task *model.AgentScheduledTask, runID uint
 		notify("定时任务失败："+task.Name, truncateStr(err.Error(), 300))
 	} else {
 		summary := truncateStr(text, 300)
-		if len(files) > 0 {
-			summary = "已生成报告文件：" + updates["report_file"].(string) + "\n" + summary
+		if reportFile != "" {
+			summary = "已生成报告文件：" + reportFile + "\n" + summary
 		}
 		notify("定时任务完成："+task.Name, summary)
 	}
@@ -380,12 +456,16 @@ func (s *SchedulerService) checkDailyPassRate() {
 	}
 	todayStart := time.Now().Format("2006-01-02") + " 00:00:00"
 	var total, okCount int64
-	if err := s.db.Model(&model.DetectionRecord{}).
-		Where("created_at >= ?", todayStart).Count(&total).Error; err != nil || total == 0 {
+	if err := s.db.QueryRow(
+		"SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND created_at >= ?",
+		todayStart,
+	).Scan(&total); err != nil || total == 0 {
 		return
 	}
-	s.db.Model(&model.DetectionRecord{}).
-		Where("created_at >= ? AND result = ?", todayStart, "ok").Count(&okCount)
+	_ = s.db.QueryRow(
+		"SELECT COUNT(*) FROM detection_records WHERE deleted_at IS NULL AND created_at >= ? AND result = ?",
+		todayStart, "ok",
+	).Scan(&okCount)
 
 	rate := float64(okCount) / float64(total)
 	if rate >= passRateThreshold || total < passRateMinSample {
@@ -395,8 +475,10 @@ func (s *SchedulerService) checkDailyPassRate() {
 	// 当日去重：同一标题的通知当天只发一次
 	title := "当日合格率告警"
 	var n int64
-	s.db.Model(&model.AgentNotification{}).
-		Where("title = ? AND created_at >= ?", title, todayStart).Count(&n)
+	_ = s.db.QueryRow(
+		"SELECT COUNT(*) FROM agent_notifications WHERE title = ? AND created_at >= ?",
+		title, todayStart,
+	).Scan(&n)
 	if n > 0 {
 		return
 	}
