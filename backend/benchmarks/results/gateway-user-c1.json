@@ -1,0 +1,26 @@
+{
+  "label": "gateway-user-c1",
+  "url": "http://127.0.0.1:8080/user",
+  "method": "GET",
+  "concurrency": 1,
+  "duration_sec": 8,
+  "total": 3773,
+  "success": 3773,
+  "errors": 0,
+  "rps": 471.6,
+  "success_rps": 471.6,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 0.5,
+    "mean": 1.94,
+    "p50": 1.69,
+    "p90": 2.8,
+    "p95": 3.45,
+    "p99": 5.06,
+    "max": 24.21
+  },
+  "status_codes": {
+    "200": 3773
+  },
+  "started_at": "2026-12-26T16:44:25+08:00"
+}

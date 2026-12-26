@@ -1,0 +1,26 @@
+{
+  "label": "gateway-results-c50",
+  "url": "http://127.0.0.1:8080/testResult/result?page=1\u0026pageSize=10",
+  "method": "GET",
+  "concurrency": 50,
+  "duration_sec": 8.009,
+  "total": 25203,
+  "success": 25203,
+  "errors": 0,
+  "rps": 3146.69,
+  "success_rps": 3146.69,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 2.69,
+    "mean": 15.8,
+    "p50": 14.49,
+    "p90": 24.14,
+    "p95": 27.8,
+    "p99": 38.84,
+    "max": 87.77
+  },
+  "status_codes": {
+    "200": 25203
+  },
+  "started_at": "2026-12-26T16:45:30+08:00"
+}

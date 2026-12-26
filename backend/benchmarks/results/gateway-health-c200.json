@@ -1,0 +1,26 @@
+{
+  "label": "gateway-health-c200",
+  "url": "http://127.0.0.1:8080/health",
+  "method": "GET",
+  "concurrency": 200,
+  "duration_sec": 8.021,
+  "total": 139683,
+  "success": 139683,
+  "errors": 0,
+  "rps": 17414.58,
+  "success_rps": 17414.58,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 0,
+    "mean": 11.42,
+    "p50": 10.25,
+    "p90": 20.52,
+    "p95": 24.05,
+    "p99": 32.05,
+    "max": 106.41
+  },
+  "status_codes": {
+    "200": 139683
+  },
+  "started_at": "2026-12-26T16:43:54+08:00"
+}

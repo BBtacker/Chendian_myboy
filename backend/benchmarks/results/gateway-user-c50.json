@@ -1,0 +1,26 @@
+{
+  "label": "gateway-user-c50",
+  "url": "http://127.0.0.1:8080/user",
+  "method": "GET",
+  "concurrency": 50,
+  "duration_sec": 8.012,
+  "total": 27101,
+  "success": 27101,
+  "errors": 0,
+  "rps": 3382.48,
+  "success_rps": 3382.48,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 2.01,
+    "mean": 14.68,
+    "p50": 13.39,
+    "p90": 22.67,
+    "p95": 26.17,
+    "p99": 36.31,
+    "max": 133.29
+  },
+  "status_codes": {
+    "200": 27101
+  },
+  "started_at": "2026-12-26T16:44:34+08:00"
+}

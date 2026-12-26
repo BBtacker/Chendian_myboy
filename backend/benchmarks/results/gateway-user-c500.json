@@ -1,0 +1,26 @@
+{
+  "label": "gateway-user-c500",
+  "url": "http://127.0.0.1:8080/user",
+  "method": "GET",
+  "concurrency": 500,
+  "duration_sec": 8.082,
+  "total": 33845,
+  "success": 33845,
+  "errors": 0,
+  "rps": 4187.69,
+  "success_rps": 4187.69,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 11.95,
+    "mean": 117.82,
+    "p50": 108.18,
+    "p90": 188.63,
+    "p95": 216.74,
+    "p99": 291.26,
+    "max": 505.22
+  },
+  "status_codes": {
+    "200": 33845
+  },
+  "started_at": "2026-12-26T16:44:50+08:00"
+}

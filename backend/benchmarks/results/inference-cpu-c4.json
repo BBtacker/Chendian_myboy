@@ -1,0 +1,26 @@
+{
+  "label": "inference-cpu-c4",
+  "url": "http://127.0.0.1:18085/extract",
+  "method": "POST",
+  "concurrency": 4,
+  "duration_sec": 10.904,
+  "total": 47,
+  "success": 47,
+  "errors": 0,
+  "rps": 4.31,
+  "success_rps": 4.31,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 266.9,
+    "mean": 897.77,
+    "p50": 908.88,
+    "p90": 984.59,
+    "p95": 1003.66,
+    "p99": 1634.09,
+    "max": 1634.09
+  },
+  "status_codes": {
+    "200": 47
+  },
+  "started_at": "2026-12-26T16:42:40+08:00"
+}

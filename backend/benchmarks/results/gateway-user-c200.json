@@ -1,0 +1,26 @@
+{
+  "label": "gateway-user-c200",
+  "url": "http://127.0.0.1:8080/user",
+  "method": "GET",
+  "concurrency": 200,
+  "duration_sec": 8.024,
+  "total": 30102,
+  "success": 30102,
+  "errors": 0,
+  "rps": 3751.44,
+  "success_rps": 3751.44,
+  "error_rate": 0,
+  "latency_ms": {
+    "min": 3.91,
+    "mean": 52.9,
+    "p50": 47.79,
+    "p90": 88.54,
+    "p95": 104.36,
+    "p99": 141.18,
+    "max": 276.13
+  },
+  "status_codes": {
+    "200": 30102
+  },
+  "started_at": "2026-12-26T16:44:42+08:00"
+}
